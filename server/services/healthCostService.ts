@@ -52,13 +52,14 @@ export interface SystemHealthReport {
     breakdown: CostMetric[];
   };
   demoMode: boolean;
+  databaseConfigured: boolean;
 }
 
 class HealthCostService {
   private services: Record<string, ServiceHealth> = {
-    'Google Weather API': {
-      name: 'Google Weather API',
-      status: 'NOT CONFIGURED',
+    'Open-Meteo Weather API': {
+      name: 'Open-Meteo Weather API',
+      status: 'CONNECTED',
       latencyMs: 0,
       lastSuccess: null,
       lastError: null,
@@ -74,62 +75,43 @@ class HealthCostService {
       errorCount: 0,
       totalRequests: 0
     },
-    'Google Maps JavaScript API': {
-      name: 'Google Maps JavaScript API',
+    'Copernicus / Sentinel Demo Adapter': {
+      name: 'Copernicus / Sentinel Demo Adapter',
       status: 'NOT CONFIGURED',
       latencyMs: 0,
       lastSuccess: null,
+      lastError: 'Using isolated research demonstration dataset',
+      errorCount: 0,
+      totalRequests: 0
+    },
+    'Virtual Sensor Laboratory': {
+      name: 'Virtual Sensor Laboratory',
+      status: 'CONNECTED',
+      latencyMs: 4,
+      lastSuccess: new Date().toISOString(),
       lastError: null,
       errorCount: 0,
       totalRequests: 0
     },
-    'Google Routes API': {
-      name: 'Google Routes API',
+    'PostgreSQL Persistence': {
+      name: 'PostgreSQL Persistence',
       status: 'NOT CONFIGURED',
       latencyMs: 0,
       lastSuccess: null,
-      lastError: null,
+      lastError: 'No DATABASE_URL configured; running isolated in-memory demo store',
       errorCount: 0,
       totalRequests: 0
-    },
-    'Firebase Cloud Messaging (FCM)': {
-      name: 'Firebase Cloud Messaging (FCM)',
-      status: 'CONNECTED',
-      latencyMs: 18,
-      lastSuccess: new Date().toISOString(),
-      lastError: null,
-      errorCount: 0,
-      totalRequests: 14
-    },
-    'IMD Doppler Radar Telemetry': {
-      name: 'IMD Doppler Radar Telemetry',
-      status: 'CONNECTED',
-      latencyMs: 34,
-      lastSuccess: new Date().toISOString(),
-      lastError: null,
-      errorCount: 0,
-      totalRequests: 82
-    },
-    'IoT Geotechnical Sensor Bus': {
-      name: 'IoT Geotechnical Sensor Bus',
-      status: 'CONNECTED',
-      latencyMs: 12,
-      lastSuccess: new Date().toISOString(),
-      lastError: null,
-      errorCount: 0,
-      totalRequests: 320
     }
   };
 
-  private weatherCacheHits = 42;
-  private weatherCacheMisses = 8;
-  private aiCacheHits = 15;
-  private aiCacheMisses = 6;
+  private weatherCacheHits = 0;
+  private weatherCacheMisses = 0;
+  private aiCacheHits = 0;
+  private aiCacheMisses = 0;
 
-  private weatherRequestsToday = 8;
-  private geminiRequestsToday = 6;
-  private mapsLoadsToday = 12;
-  private routesRequestsToday = 5;
+  private weatherRequestsToday = 0;
+  private geminiRequestsToday = 0;
+  private routesRequestsToday = 0;
 
   private maxWeather = Number(process.env.MAX_WEATHER_REQUESTS) || 1000;
   private maxGemini = Number(process.env.MAX_GEMINI_REQUESTS) || 200;
@@ -140,24 +122,13 @@ class HealthCostService {
     if (geminiKey) {
       this.services['Gemini AI API'].status = 'CONNECTED';
       this.services['Gemini AI API'].lastSuccess = new Date().toISOString();
-      this.services['Gemini AI API'].latencyMs = 412;
-    }
-
-    const mapsKey = process.env.GOOGLE_MAPS_API_KEY;
-    if (mapsKey) {
-      this.services['Google Maps JavaScript API'].status = 'CONNECTED';
-      this.services['Google Routes API'].status = 'CONNECTED';
     } else {
-      this.services['Google Maps JavaScript API'].status = 'DEGRADED';
-      this.services['Google Maps JavaScript API'].lastError = 'No Maps Platform key; Leaflet GIS 9-layer fallback active';
-      this.services['Google Routes API'].status = 'DEGRADED';
-      this.services['Google Routes API'].lastError = 'Topological GIS Risk Route engine active';
+      this.services['Gemini AI API'].lastError = 'No GEMINI_API_KEY configured; deterministic grounded analyzer active';
     }
 
-    const weatherKey = process.env.GOOGLE_API_KEY;
-    if (weatherKey) {
-      this.services['Google Weather API'].status = 'DEGRADED';
-      this.services['Google Weather API'].lastError = 'Key not authorized for Weather API; IMD Doppler fallback active';
+    if (process.env.DATABASE_URL) {
+      this.services['PostgreSQL Persistence'].status = 'CONNECTED';
+      this.services['PostgreSQL Persistence'].lastError = null;
     }
   }
 
@@ -181,6 +152,7 @@ class HealthCostService {
     s.totalRequests += 1;
     if (status === 'CONNECTED') {
       s.lastSuccess = new Date().toISOString();
+      s.lastError = null;
     } else if (status === 'ERROR' || status === 'DEGRADED') {
       if (errorMsg) s.lastError = errorMsg;
       if (status === 'ERROR') s.errorCount += 1;
@@ -188,28 +160,19 @@ class HealthCostService {
   }
 
   recordWeatherRequest(): boolean {
-    if (this.weatherRequestsToday >= this.maxWeather) {
-      console.warn('[CostControl] MAX_WEATHER_REQUESTS exceeded. Using cached data strictly.');
-      return false;
-    }
+    if (this.weatherRequestsToday >= this.maxWeather) return false;
     this.weatherRequestsToday++;
     return true;
   }
 
   recordGeminiRequest(): boolean {
-    if (this.geminiRequestsToday >= this.maxGemini) {
-      console.warn('[CostControl] MAX_GEMINI_REQUESTS exceeded. Returning deterministic fallback.');
-      return false;
-    }
+    if (this.geminiRequestsToday >= this.maxGemini) return false;
     this.geminiRequestsToday++;
     return true;
   }
 
   recordRouteRequest(): boolean {
-    if (this.routesRequestsToday >= this.maxRoutes) {
-      console.warn('[CostControl] MAX_ROUTE_REQUESTS exceeded.');
-      return false;
-    }
+    if (this.routesRequestsToday >= this.maxRoutes) return false;
     this.routesRequestsToday++;
     return true;
   }
@@ -223,58 +186,33 @@ class HealthCostService {
     const totalWeather = this.weatherCacheHits + this.weatherCacheMisses;
     const hitRate = totalWeather > 0 ? Number(((this.weatherCacheHits / totalWeather) * 100).toFixed(1)) : 0;
 
-    // Cost calculations
-    // Estimated unit pricing (conservative baseline)
     const costBreakdown: CostMetric[] = [
       {
-        service: 'Google Weather API / Radar Telemetry',
+        service: 'Open-Meteo Meteorological API',
         unit: 'Calls',
         dailyRequests: this.weatherRequestsToday,
         monthlyRequests: this.weatherRequestsToday * 30,
         freeTierLimit: 10000,
-        unitCostUSD: 0.005,
-        estimatedDailyUSD: Number((this.weatherRequestsToday * 0.005).toFixed(4)),
-        estimatedMonthlyUSD: Number((this.weatherRequestsToday * 30 * 0.005).toFixed(2)),
-        costProjectionUSD: Number((Math.max(0, this.weatherRequestsToday * 30 - 10000) * 0.005).toFixed(2))
+        unitCostUSD: 0,
+        estimatedDailyUSD: 0,
+        estimatedMonthlyUSD: 0,
+        costProjectionUSD: 0
       },
       {
-        service: 'Gemini 2.5 / 3.8 Flash AI Inference',
+        service: 'Gemini 2.5 Flash AI Inference',
         unit: 'Invocations',
         dailyRequests: this.geminiRequestsToday,
         monthlyRequests: this.geminiRequestsToday * 30,
-        freeTierLimit: 1500, // 15 RPM free tier on AI Studio
+        freeTierLimit: 1500,
         unitCostUSD: 0.0004,
         estimatedDailyUSD: Number((this.geminiRequestsToday * 0.0004).toFixed(4)),
         estimatedMonthlyUSD: Number((this.geminiRequestsToday * 30 * 0.0004).toFixed(2)),
-        costProjectionUSD: 0.00 // Within free tier
-      },
-      {
-        service: 'Google Maps JavaScript API',
-        unit: 'Map Loads',
-        dailyRequests: this.mapsLoadsToday,
-        monthlyRequests: this.mapsLoadsToday * 30,
-        freeTierLimit: 28500, // $200 monthly credit ≈ 28,500 loads
-        unitCostUSD: 0.007,
-        estimatedDailyUSD: Number((this.mapsLoadsToday * 0.007).toFixed(4)),
-        estimatedMonthlyUSD: Number((this.mapsLoadsToday * 30 * 0.007).toFixed(2)),
-        costProjectionUSD: 0.00 // Covered by $200 Google Maps monthly free credit
-      },
-      {
-        service: 'Google Routes / Emergency Routing',
-        unit: 'Route Solves',
-        dailyRequests: this.routesRequestsToday,
-        monthlyRequests: this.routesRequestsToday * 30,
-        freeTierLimit: 10000,
-        unitCostUSD: 0.005,
-        estimatedDailyUSD: Number((this.routesRequestsToday * 0.005).toFixed(4)),
-        estimatedMonthlyUSD: Number((this.routesRequestsToday * 30 * 0.005).toFixed(2)),
-        costProjectionUSD: 0.00
+        costProjectionUSD: 0
       }
     ];
 
     const dailyTotal = costBreakdown.reduce((acc, c) => acc + c.estimatedDailyUSD, 0);
     const monthlyTotal = costBreakdown.reduce((acc, c) => acc + c.estimatedMonthlyUSD, 0);
-    const projectedTotal = costBreakdown.reduce((acc, c) => acc + c.costProjectionUSD, 0);
 
     return {
       timestamp: new Date().toISOString(),
@@ -296,14 +234,15 @@ class HealthCostService {
         currentRouteRequests: this.routesRequestsToday
       },
       costs: {
-        dailyTotalUSD: Number(dailyTotal.toFixed(3)),
+        dailyTotalUSD: Number(dailyTotal.toFixed(4)),
         monthlyTotalUSD: Number(monthlyTotal.toFixed(2)),
-        projectedTotalUSD: Number(projectedTotal.toFixed(2)),
+        projectedTotalUSD: 0,
         currency: 'USD',
-        disclaimer: 'Estimated — verify against current Google Cloud pricing.',
+        disclaimer: 'Estimated usage counters in current process — verify against provider billing.',
         breakdown: costBreakdown
       },
-      demoMode: process.env.DEMO_MODE === 'true'
+      demoMode: process.env.DEMO_MODE !== 'false',
+      databaseConfigured: Boolean(process.env.DATABASE_URL)
     };
   }
 }
