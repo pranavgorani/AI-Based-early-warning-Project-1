@@ -24,78 +24,72 @@ export const KPICard: React.FC<KPICardProps> = ({
 }) => {
   const colorMap = {
     red: {
-      border: 'hover:border-red-500/50',
-      iconBg: 'bg-red-500/10 text-red-400 border-red-500/30',
-      glow: 'from-red-500/10'
+      border: 'hover:border-[#FCA5A5]',
+      iconBg: 'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]'
     },
     orange: {
-      border: 'hover:border-orange-500/50',
-      iconBg: 'bg-orange-500/10 text-orange-400 border-orange-500/30',
-      glow: 'from-orange-500/10'
+      border: 'hover:border-[#FDBA74]',
+      iconBg: 'bg-[#FFF7ED] text-[#EA580C] border-[#FED7AA]'
     },
     amber: {
-      border: 'hover:border-amber-500/50',
-      iconBg: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
-      glow: 'from-amber-500/10'
+      border: 'hover:border-[#FCD34D]',
+      iconBg: 'bg-[#FFFBEB] text-[#D97706] border-[#FDE68A]'
     },
     blue: {
-      border: 'hover:border-blue-500/50',
-      iconBg: 'bg-blue-500/10 text-blue-400 border-blue-500/30',
-      glow: 'from-blue-500/10'
+      border: 'hover:border-[#93C5FD]',
+      iconBg: 'bg-[#EFF6FF] text-[#2563EB] border-[#BFDBFE]'
     },
     emerald: {
-      border: 'hover:border-emerald-500/50',
-      iconBg: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
-      glow: 'from-emerald-500/10'
+      border: 'hover:border-[#86EFAC]',
+      iconBg: 'bg-[#F0FDF4] text-[#16A34A] border-[#BBF7D0]'
     },
     cyan: {
-      border: 'hover:border-cyan-500/50',
-      iconBg: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30',
-      glow: 'from-cyan-500/10'
-    },
+      border: 'hover:border-[#67E8F9]',
+      iconBg: 'bg-[#ECFEFF] text-[#089DAD] border-[#A5F3FC]'
+    }
   }[accentColor];
 
+  const badgeTone =
+    changeType === 'negative'
+      ? 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]'
+      : changeType === 'warning'
+      ? 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]'
+      : changeType === 'positive'
+      ? 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]'
+      : 'bg-[#EEF4FA] text-[#475569] border-[#DCE5EF]';
+
+  const Tag = onClick ? 'button' : 'div';
+
   return (
-    <div
+    <Tag
+      type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`glass-panel rounded-xl p-5 relative overflow-hidden transition-all duration-300 border border-slate-700/60 ${colorMap.border} ${
-        onClick ? 'cursor-pointer hover:-translate-y-1' : ''
+      className={`w-full text-left tv-card rounded-xl p-4 sm:p-5 transition-all duration-200 ${colorMap.border} ${
+        onClick ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md' : ''
       }`}
     >
-      <div className={`absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl ${colorMap.glow} to-transparent pointer-events-none rounded-bl-full`} />
-      
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">{title}</p>
-          <h3 className="text-3xl font-extrabold text-white tracking-tight flex items-baseline gap-1">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] truncate">{title}</p>
+          <p className="text-2xl sm:text-3xl font-bold text-[#14243A] tracking-tight font-mono-num mt-1">
             {value}
-          </h3>
+          </p>
         </div>
-        <div className={`p-3 rounded-xl border ${colorMap.iconBg} shadow-inner`}>
-          <Icon className="w-5 h-5" />
+        <div className={`p-2.5 rounded-xl border ${colorMap.iconBg} shrink-0`}>
+          <Icon className="w-5 h-5" aria-hidden="true" />
         </div>
       </div>
 
       {(subtitle || change) && (
-        <div className="mt-3 flex items-center justify-between text-xs pt-3 border-t border-slate-800/80">
-          {subtitle && <span className="text-slate-400 truncate max-w-[180px]">{subtitle}</span>}
+        <div className="mt-3 pt-2.5 border-t border-[#EEF4FA] flex items-center justify-between gap-2 text-xs">
+          {subtitle && <span className="text-[#64748B] truncate">{subtitle}</span>}
           {change && (
-            <span
-              className={`font-semibold px-2 py-0.5 rounded-full ${
-                changeType === 'negative'
-                  ? 'bg-red-500/20 text-red-400'
-                  : changeType === 'warning'
-                  ? 'bg-amber-500/20 text-amber-400'
-                  : changeType === 'positive'
-                  ? 'bg-emerald-500/20 text-emerald-400'
-                  : 'bg-slate-700/50 text-slate-300'
-              }`}
-            >
+            <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-full border shrink-0 ${badgeTone}`}>
               {change}
             </span>
           )}
         </div>
       )}
-    </div>
+    </Tag>
   );
 };

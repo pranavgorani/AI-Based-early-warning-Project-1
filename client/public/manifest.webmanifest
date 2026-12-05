@@ -1,0 +1,16 @@
+{
+  "name": "TERRAVION AI — Disaster Intelligence Platform",
+  "short_name": "TERRAVION AI",
+  "description": "Predict Earlier. Protect Better. Geospatial AI & Landslide Early Warning Research Platform for India's North Eastern Region.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F8FC",
+  "theme_color": "#2563EB",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

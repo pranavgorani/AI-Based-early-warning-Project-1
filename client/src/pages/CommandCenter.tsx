@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { LocationData, SensorData, Incident, Alert, Road, AnalyticsSummary } from '../types';
+import { LocationData, SensorData, Incident, Alert, Road, AnalyticsSummary, DataMode } from '../types';
 import { KPICard } from '../components/KPICard';
 import { RiskMap } from '../components/RiskMap';
 import { RiskBadge } from '../components/RiskBadge';
@@ -13,16 +13,12 @@ import {
   Cpu,
   ArrowUpRight,
   ShieldAlert,
-  ChevronRight,
-  CheckCircle2,
-  ExternalLink,
-  LifeBuoy,
   Clock,
-  Navigation,
-  Layers,
   Sparkles,
   MapPin,
-  TrendingUp
+  RefreshCw,
+  CheckCircle2,
+  Database
 } from 'lucide-react';
 import {
   AreaChart,
@@ -31,12 +27,7 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  Legend,
-  LineChart,
-  Line
+  ResponsiveContainer
 } from 'recharts';
 
 interface CommandCenterProps {
@@ -46,9 +37,15 @@ interface CommandCenterProps {
   alerts: Alert[];
   roads: Road[];
   analytics: AnalyticsSummary | null;
+  dataMode: DataMode;
+  lastSyncedAt: string | null;
+  isLoadingData?: boolean;
+  dataError?: string | null;
+  onRetryData?: () => void;
   onOpenExplainability: (loc: LocationData) => void;
   onOpenBroadcast: (loc?: LocationData) => void;
   onNavigate: (page: string) => void;
+  onOpenCopilot?: () => void;
 }
 
 export const CommandCenter: React.FC<CommandCenterProps> = ({
@@ -58,696 +55,511 @@ export const CommandCenter: React.FC<CommandCenterProps> = ({
   alerts,
   roads,
   analytics,
+  dataMode,
+  lastSyncedAt,
+  isLoadingData = false,
+  dataError = null,
+  onRetryData,
   onOpenExplainability,
   onOpenBroadcast,
-  onNavigate
+  onNavigate,
+  onOpenCopilot
 }) => {
   const [selectedLoc, setSelectedLoc] = useState<LocationData | null>(null);
   const [liveWeather, setLiveWeather] = useState<any>(null);
-  const [demoRunning, setDemoRunning] = useState(false);
-  const [demoNotice, setDemoNotice] = useState<string | null>(null);
+  const [weatherError, setWeatherError] = useState<string | null>(null);
+  const [hourlyForecast, setHourlyForecast] = useState<any[]>([]);
+  const [briefing, setBriefing] = useState<any>(null);
+  const [loadingBriefing, setLoadingBriefing] = useState(false);
+
+  const loadWeather = () => {
+    setWeatherError(null);
+    api
+      .getCurrentWeather(26.2, 92.9)
+      .then(w => setLiveWeather(w))
+      .catch(err => setWeatherError(err?.message || 'Weather feed unreachable'));
+
+    api
+      .getHourlyForecast(26.2, 92.9)
+      .then(h => {
+        if (Array.isArray(h?.response)) setHourlyForecast(h.response);
+      })
+      .catch(() => {});
+  };
 
   useEffect(() => {
-    api.getWeatherCurrent().then(w => {
-      if (w) setLiveWeather(w);
-    });
+    loadWeather();
   }, []);
 
-  const handleRunDemoScenario = async () => {
-    setDemoRunning(true);
+  const handleLoadBriefing = async () => {
+    setLoadingBriefing(true);
     try {
-      const res = await api.triggerDemoScenario();
-      if (res) {
-        setDemoNotice(`Demo Triggered: Heavy Rain in ${res.affectedLocation?.name} (Risk: ${res.affectedLocation?.risk_score}/100 CRITICAL). Multilingual Emergency Alert Broadcasted!`);
-        setTimeout(() => setDemoNotice(null), 8000);
-      }
-    } catch (e) {
-      console.error(e);
+      const res = await api.getExecutiveSummary();
+      setBriefing(res);
+    } catch {
+      // ignore
     } finally {
-      setDemoRunning(false);
+      setLoadingBriefing(false);
     }
   };
 
-  // Panel 3 Forecast Tabs: 24h, 48h, 72h
-  const [forecastTab, setForecastTab] = useState<'24h' | '48h' | '72h'>('24h');
-
-  // Multi-day forecast curves
-  const forecastDataMap = {
-    '24h': [
-      { time: '00:00', risk: 42, rainfall: 8.2, status: 'Moderate' },
-      { time: '04:00', risk: 54, rainfall: 16.5, status: 'High' },
-      { time: '08:00', risk: 68, rainfall: 24.0, status: 'High' },
-      { time: '12:00', risk: 85, rainfall: 34.2, status: 'Critical' },
-      { time: '16:00', risk: 91, rainfall: 42.0, status: 'Critical' },
-      { time: '20:00', risk: 88, rainfall: 36.5, status: 'Critical' },
-      { time: '24:00', risk: 79, rainfall: 28.0, status: 'Critical' }
-    ],
-    '48h': [
-      { time: 'Day 1 00:00', risk: 42, rainfall: 12.0, status: 'Moderate' },
-      { time: 'Day 1 12:00', risk: 86, rainfall: 38.0, status: 'Critical' },
-      { time: 'Day 1 24:00', risk: 82, rainfall: 30.0, status: 'Critical' },
-      { time: 'Day 2 06:00', risk: 72, rainfall: 22.0, status: 'High' },
-      { time: 'Day 2 12:00', risk: 64, rainfall: 18.0, status: 'High' },
-      { time: 'Day 2 18:00', risk: 52, rainfall: 14.0, status: 'High' },
-      { time: 'Day 2 24:00', risk: 45, rainfall: 8.0, status: 'Moderate' }
-    ],
-    '72h': [
-      { time: 'Day 1 (Now)', risk: 86, rainfall: 42.0, status: 'Critical' },
-      { time: 'Day 2 (+24h)', risk: 70, rainfall: 26.0, status: 'High' },
-      { time: 'Day 2 (+36h)', risk: 58, rainfall: 19.0, status: 'High' },
-      { time: 'Day 3 (+48h)', risk: 46, rainfall: 12.0, status: 'Moderate' },
-      { time: 'Day 3 (+60h)', risk: 38, rainfall: 8.0, status: 'Moderate' },
-      { time: 'Day 3 (+72h)', risk: 24, rainfall: 4.0, status: 'Low' }
-    ]
-  };
-
-  // Panel 1: Zones grouped by severity
   const zoneBreakdown = useMemo(() => {
-    const criticalZones = locations.filter(l => l.risk_score >= 76);
-    const highZones = locations.filter(l => l.risk_score >= 51 && l.risk_score < 76);
-    const moderateZones = locations.filter(l => l.risk_score >= 26 && l.risk_score < 51);
-    const lowZones = locations.filter(l => l.risk_score < 26);
-
-    return { criticalZones, highZones, moderateZones, lowZones };
+    const critical = locations.filter(l => l.risk_score >= 76);
+    const high = locations.filter(l => l.risk_score >= 51 && l.risk_score < 76);
+    const moderate = locations.filter(l => l.risk_score >= 26 && l.risk_score < 51);
+    const low = locations.filter(l => l.risk_score < 26);
+    return { critical, high, moderate, low };
   }, [locations]);
 
-  // Panel 2: Road Breakdown
   const roadBreakdown = useMemo(() => {
     const blocked = roads.filter(r => r.status === 'Blocked' || r.status === 'Critical');
-    const partiallyBlocked = roads.filter(r => r.status === 'Partially Blocked');
-    const atRisk = roads.filter(r => r.status === 'Open' && (r.risk_level === 'High Risk' || r.risk_level === 'Critical Risk'));
-    const open = roads.filter(r => r.status === 'Open' && r.risk_level !== 'High Risk' && r.risk_level !== 'Critical Risk');
-    return { blocked, partiallyBlocked, atRisk, open };
+    const partial = roads.filter(r => r.status === 'Partially Blocked');
+    const open = roads.filter(r => r.status === 'Open');
+    return { blocked, partial, open };
   }, [roads]);
 
-  // Panel 4: Emergency Response Prioritization Ranking Algorithm
-  // Ranked by: Risk Severity, Population Affected, Infrastructure, Road Connectivity, Distance from teams
-  const prioritizedIncidents = useMemo(() => {
-    return [...incidents].map(inc => {
-      let severityWeight = inc.severity === 'Critical' ? 40 : inc.severity === 'High' ? 30 : inc.severity === 'Moderate' ? 18 : 8;
-      let popWeight = Math.min(25, Math.round((inc.people_affected / 200) * 25));
-      let roadWeight = inc.road_status === 'Blocked' ? 20 : inc.road_status === 'Partially Blocked' ? 12 : 4;
-      let score = severityWeight + popWeight + roadWeight + 10;
+  const sensorStats = useMemo(() => {
+    const online = sensors.filter(s => s.status === 'Online').length;
+    const warning = sensors.filter(s => s.status === 'Warning').length;
+    const offline = sensors.filter(s => s.status === 'Offline').length;
+    return { total: sensors.length, online, warning, offline };
+  }, [sensors]);
 
-      let priorityLabel: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' = 'LOW';
-      let sla = 'Routine Monitoring';
-      let badgeColor = 'bg-slate-800 text-slate-300 border-slate-700';
-
-      if (score >= 70) {
-        priorityLabel = 'CRITICAL';
-        sla = 'Immediate Action';
-        badgeColor = 'bg-red-500/20 text-red-400 border-red-500/40 animate-pulse';
-      } else if (score >= 50) {
-        priorityLabel = 'HIGH';
-        sla = 'Respond Within 2 Hours';
-        badgeColor = 'bg-orange-500/20 text-orange-400 border-orange-500/40';
-      } else if (score >= 30) {
-        priorityLabel = 'MEDIUM';
-        sla = 'Monitor Closely';
-        badgeColor = 'bg-amber-500/20 text-amber-400 border-amber-500/40';
-      }
-
-      return {
-        ...inc,
-        priorityScore: score,
-        priorityLabel,
-        sla,
-        badgeColor
-      };
-    }).sort((a, b) => b.priorityScore - a.priorityScore);
-  }, [incidents]);
+  const rainfallTrendChart = useMemo(() => {
+    if (hourlyForecast.length > 0) {
+      return hourlyForecast.map(item => ({
+        time: item.time,
+        rainfall: item.rainfall,
+        probability: item.rain_probability
+      }));
+    }
+    return locations.slice(0, 6).map(l => ({
+      time: l.district,
+      rainfall: l.rainfall_24h,
+      probability: l.soil_moisture_pct
+    }));
+  }, [hourlyForecast, locations]);
 
   return (
-    <div className="space-y-6 pb-16">
-      {/* Page Title & Emergency Status Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+    <div className="space-y-6 pb-14">
+      {/* Page Title & Quick Actions */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#DCE5EF] pb-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-xl sm:text-2xl font-black text-white tracking-wide font-['Outfit']">
-              NER Disaster Intelligence Command Center
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl sm:text-2xl font-bold text-[#14243A] tracking-tight">
+              TERRAVION Command Center 2.0
             </h2>
-            <span className="text-[10px] font-black px-2 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30">
-              EARLY WARNING ACTIVE
+            <span className="text-[10px] font-bold font-mono-num px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE]">
+              {dataMode} DATASET
             </span>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
-            Integrated Real-Time Landslide Early Warning System covering all 8 North Eastern States (MDoNER)
+          <p className="text-xs text-[#64748B] mt-1">
+            Geospatial landslide research intelligence across India&apos;s North Eastern Region · Last synced:{' '}
+            <span className="font-mono-num text-[#14243A]">
+              {lastSyncedAt ? new Date(lastSyncedAt).toLocaleTimeString() : 'Initializing'}
+            </span>
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          {onRetryData && (
+            <button
+              type="button"
+              onClick={onRetryData}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#EEF4FA] text-[#14243A] border border-[#DCE5EF] text-xs font-semibold"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoadingData ? 'animate-spin' : ''}`} />
+              <span>Sync</span>
+            </button>
+          )}
           <button
-            onClick={() => onOpenBroadcast()}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow-lg shadow-red-600/30 transition-all"
+            type="button"
+            onClick={() => onNavigate('ai-predictions')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#ECFEFF] hover:bg-[#CFFAFE] text-[#0E7490] border border-[#A5F3FC] text-xs font-semibold"
           >
-            <Radio className="w-3.5 h-3.5 animate-pulse" />
-            <span>Broadcast Warning</span>
+            <Cpu className="w-3.5 h-3.5" />
+            <span>What-If Lab</span>
           </button>
           <button
+            type="button"
+            onClick={() => onOpenBroadcast()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FFF7ED] hover:bg-orange-100 text-[#C2410C] border border-[#FED7AA] text-xs font-semibold"
+          >
+            <Radio className="w-3.5 h-3.5" />
+            <span>Draft Advisory</span>
+          </button>
+          <button
+            type="button"
             onClick={() => onNavigate('incident-report')}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs shadow-lg shadow-cyan-600/20 transition-all"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold"
           >
             <span>+ Report Hazard</span>
           </button>
         </div>
       </div>
 
-      {/* Live Weather Intelligence HUD & Demo Mode Notification */}
-      <div className="space-y-3">
-        {/* Live Weather Source Strip */}
-        <div className="p-3.5 rounded-2xl bg-gradient-to-r from-blue-950/60 via-slate-900/80 to-slate-950 border border-blue-500/30 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-blue-500/20 text-blue-400 border border-blue-500/30">
-              <Droplets className="w-5 h-5 animate-pulse" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-white">
-                  {liveWeather?.response?.station_name || 'IMD Regional Doppler Radar Centre, Guwahati'}
-                </span>
-                <span className="text-[10px] font-black px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/40">
-                  {liveWeather?.source || 'IMD Doppler Radar Telemetry'}
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                {liveWeather?.response?.weather_condition || 'Heavy Rain Showers'} • Temp: {liveWeather?.response?.temperature ?? 20}°C (Feels like {liveWeather?.response?.feels_like ?? 22}°C) • Rainfall Rate: {liveWeather?.response?.rainfall_intensity ?? 32.4} mm/hr • Humidity: {liveWeather?.response?.humidity ?? 94}%
-              </p>
-            </div>
-          </div>
+      {/* Error Banner with Retry */}
+      {dataError && (
+        <div className="p-3.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs flex items-center justify-between gap-3">
+          <span>{dataError}</span>
+          {onRetryData && (
+            <button type="button" onClick={onRetryData} className="px-3 py-1 rounded-lg bg-white border border-[#FECACA] font-semibold">
+              Retry
+            </button>
+          )}
+        </div>
+      )}
 
-          <div className="flex items-center gap-3">
-            <div className="text-right hidden sm:block">
-              <span className="text-[10px] text-slate-400 block font-mono">Last Synchronized:</span>
-              <span className="text-[11px] font-bold text-cyan-400 font-mono">
-                {liveWeather?.timestamp ? new Date(liveWeather.timestamp).toLocaleTimeString() : 'Live'}
+      {/* Source Connectivity & Live Weather Freshness Strip */}
+      <div className="tv-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE]">
+            <Droplets className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold text-[#14243A]">
+                {liveWeather?.response?.station_name || 'Regional Meteorological Feed'}
               </span>
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#ECFEFF] text-[#0E7490] border border-[#A5F3FC]">
+                {liveWeather?.source || (weatherError ? 'Weather Offline' : 'Connecting...')}
+              </span>
+              {liveWeather?.isStale && (
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]">
+                  STALE / FALLBACK
+                </span>
+              )}
             </div>
-            <button
-              onClick={() => onNavigate('weather')}
-              className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition-all border border-slate-700"
-            >
-              Weather Matrix →
-            </button>
+            <p className="text-[11px] text-[#64748B] mt-0.5">
+              {weatherError
+                ? weatherError
+                : `${liveWeather?.response?.weather_condition || 'Loading...'} · Temp: ${
+                    liveWeather?.response?.temperature ?? '—'
+                  }°C · Rain Rate: ${liveWeather?.response?.rainfall_intensity ?? '—'} mm/hr · 24h Rain: ${
+                    liveWeather?.response?.precipitation ?? '—'
+                  } mm · Humidity: ${liveWeather?.response?.humidity ?? '—'}%`}
+            </p>
           </div>
         </div>
 
-        {/* Demo Mode Interactive Banner */}
-        <div className="px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 text-amber-300">
-            <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-            <span className="font-bold uppercase tracking-wider text-[11px]">
-              DEMO MODE ACTIVE (Hackathon Scenario)
-            </span>
-            <span className="text-slate-400 text-[11px] hidden sm:inline">
-              Simulate cloudburst → saturation → critical risk → Gemini multilingual alert → safe emergency detour
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handleRunDemoScenario}
-              disabled={demoRunning}
-              className="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition-all shadow-md shadow-amber-500/20 flex items-center gap-1.5"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>{demoRunning ? 'Simulating Cascade...' : 'Simulate Landslide Trigger'}</span>
-            </button>
-            <button
-              onClick={() => onNavigate('api-health')}
-              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold"
-            >
-              API Health & Costs
-            </button>
-          </div>
-        </div>
-
-        {demoNotice && (
-          <div className="p-3 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-center gap-2 animate-fadeIn">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{demoNotice}</span>
-          </div>
-        )}
-      </div>
-
-      {/* KPI Cards Row */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        <KPICard
-          title="Active High-Risk Zones"
-          value={zoneBreakdown.criticalZones.length + zoneBreakdown.highZones.length}
-          subtitle="Tawang & Sohra Critical"
-          icon={AlertTriangle}
-          accentColor="red"
-          change="+4 today"
-          changeType="negative"
-          onClick={() => onNavigate('live-map')}
-        />
-        <KPICard
-          title="Critical Alerts"
-          value={alerts.filter(a => a.severity === 'Emergency' || a.severity === 'Warning').length}
-          subtitle="Evacuation Advisories"
-          icon={ShieldAlert}
-          accentColor="orange"
-          change="Live Active"
-          changeType="warning"
-          onClick={() => onNavigate('alerts')}
-        />
-        <KPICard
-          title="Monitored Sensors"
-          value={sensors.length > 0 ? sensors.length * 150 : '1,248'}
-          subtitle="98.4% Telemetry Uptime"
-          icon={Activity}
-          accentColor="cyan"
-          change="Online"
-          changeType="positive"
-          onClick={() => onNavigate('data-integration')}
-        />
-        <KPICard
-          title="Vulnerable Roads"
-          value={roads.length}
-          subtitle="NH-13 & NH-10 Monitored"
-          icon={Truck}
-          accentColor="amber"
-          change={`${roadBreakdown.blocked.length} Blocked`}
-          changeType="neutral"
-          onClick={() => onNavigate('road-connectivity')}
-        />
-        <KPICard
-          title="Rainfall Risk Index"
-          value="84%"
-          subtitle="Monsoon Infiltration"
-          icon={Droplets}
-          accentColor="blue"
-          change="Torrential"
-          changeType="negative"
-          onClick={() => onNavigate('weather')}
-        />
-        <KPICard
-          title="AI Confidence"
-          value="94.2%"
-          subtitle="Random Forest + Physics"
-          icon={Cpu}
-          accentColor="emerald"
-          change="Calibrated"
-          changeType="positive"
-          onClick={() => onNavigate('ai-predictions')}
-        />
-      </div>
-
-      {/* Interactive GIS Command Center Map with 9 Layers */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
-            <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-              North Eastern Region Interactive GIS Command Map
-            </h3>
-          </div>
+        <div className="flex items-center gap-2">
           <button
-            onClick={() => onNavigate('live-map')}
-            className="text-xs text-cyan-400 hover:text-cyan-300 font-bold flex items-center gap-1 hover:underline"
+            type="button"
+            onClick={loadWeather}
+            className="px-3 py-1.5 rounded-xl bg-[#F5F8FC] hover:bg-[#EEF4FA] border border-[#DCE5EF] text-[#14243A] font-semibold"
           >
-            <span>Expand Full GIS Console</span>
-            <ArrowUpRight className="w-3.5 h-3.5" />
+            Refresh Weather
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('weather')}
+            className="px-3 py-1.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-semibold"
+          >
+            Weather Matrix →
           </button>
         </div>
-
-        <RiskMap
-          locations={locations}
-          sensors={sensors}
-          incidents={incidents}
-          roads={roads}
-          selectedLocation={selectedLoc}
-          onSelectLocation={loc => setSelectedLoc(loc)}
-          onOpenExplainability={loc => onOpenExplainability(loc)}
-          onOpenBroadcast={loc => onOpenBroadcast(loc)}
-          height="480px"
-        />
       </div>
 
-      {/* ========================================================================= */}
-      {/* THE FOUR CORE COMMAND PANELS (Specified in Phase 3) */}
-      {/* ========================================================================= */}
-      <div className="space-y-6 pt-4 border-t border-slate-800">
-        <div className="flex items-center gap-2">
-          <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-black text-xs font-mono">
-            COMMAND SUITE
-          </span>
-          <h3 className="text-lg font-black text-white font-['Outfit']">
-            Four Core Early Warning Panels
-          </h3>
+      {/* KPI Cards (Derived strictly from actual API/dataset arrays — no multipliers or fabricated confidence) */}
+      {isLoadingData ? (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div key={idx} className="tv-card rounded-xl p-5 h-28 animate-pulse bg-[#EEF4FA]" />
+          ))}
         </div>
-
-        {/* ------------------------------------------------------------------------- */}
-        {/* PANEL 1: Risk Severity Overview */}
-        {/* ------------------------------------------------------------------------- */}
-        <div className="glass-panel rounded-2xl p-5 border border-slate-800 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
-            <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-red-500/20 text-red-400 border border-red-500/30">
-                <AlertTriangle className="w-4 h-4" />
-              </span>
-              <h4 className="text-sm font-bold text-white uppercase tracking-wider">
-                PANEL 1: Risk Severity Overview
-              </h4>
-            </div>
-            <span className="text-xs text-slate-400">
-              Color-coded classification across monitored sectors (0–100 Scale)
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Critical Risk Card */}
-            <div className="p-4 rounded-xl bg-red-950/30 border border-red-500/60 shadow-lg shadow-red-950/30 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase text-red-400 tracking-wider">
-                  Critical Risk (76–100)
-                </span>
-                <span className="w-3 h-3 rounded-full bg-red-500 animate-pulse"></span>
-              </div>
-              <p className="text-3xl font-black text-white font-mono">
-                {zoneBreakdown.criticalZones.length} <span className="text-xs font-normal text-red-300">Active Zones</span>
-              </p>
-              <div className="space-y-1 text-xs text-slate-300 pt-1 border-t border-red-500/20">
-                {zoneBreakdown.criticalZones.slice(0, 2).map(z => (
-                  <div key={z.id} className="flex justify-between truncate">
-                    <span className="text-slate-300 font-semibold truncate">{z.name}</span>
-                    <strong className="text-red-400 font-mono">{z.risk_score}</strong>
-                  </div>
-                ))}
-              </div>
-              <span className="text-[10px] font-bold text-red-400 block pt-1 uppercase">
-                Action: Evacuate Low-Lying Dwellings
-              </span>
-            </div>
-
-            {/* High Risk Card */}
-            <div className="p-4 rounded-xl bg-orange-950/30 border border-orange-500/60 shadow-lg shadow-orange-950/30 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase text-orange-400 tracking-wider">
-                  High Risk (51–75)
-                </span>
-                <span className="w-3 h-3 rounded-full bg-orange-500"></span>
-              </div>
-              <p className="text-3xl font-black text-white font-mono">
-                {zoneBreakdown.highZones.length} <span className="text-xs font-normal text-orange-300">Active Zones</span>
-              </p>
-              <div className="space-y-1 text-xs text-slate-300 pt-1 border-t border-orange-500/20">
-                {zoneBreakdown.highZones.slice(0, 2).map(z => (
-                  <div key={z.id} className="flex justify-between truncate">
-                    <span className="text-slate-300 font-semibold truncate">{z.name}</span>
-                    <strong className="text-orange-400 font-mono">{z.risk_score}</strong>
-                  </div>
-                ))}
-              </div>
-              <span className="text-[10px] font-bold text-orange-400 block pt-1 uppercase">
-                Action: Deploy BRO Earthmovers
-              </span>
-            </div>
-
-            {/* Moderate Risk Card */}
-            <div className="p-4 rounded-xl bg-amber-950/30 border border-amber-500/60 shadow-lg shadow-amber-950/30 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase text-amber-400 tracking-wider">
-                  Moderate Risk (26–50)
-                </span>
-                <span className="w-3 h-3 rounded-full bg-amber-500"></span>
-              </div>
-              <p className="text-3xl font-black text-white font-mono">
-                {zoneBreakdown.moderateZones.length} <span className="text-xs font-normal text-amber-300">Active Zones</span>
-              </p>
-              <div className="space-y-1 text-xs text-slate-300 pt-1 border-t border-amber-500/20">
-                {zoneBreakdown.moderateZones.slice(0, 2).map(z => (
-                  <div key={z.id} className="flex justify-between truncate">
-                    <span className="text-slate-300 font-semibold truncate">{z.name}</span>
-                    <strong className="text-amber-400 font-mono">{z.risk_score}</strong>
-                  </div>
-                ))}
-              </div>
-              <span className="text-[10px] font-bold text-amber-400 block pt-1 uppercase">
-                Action: Continuous Telemetry Watch
-              </span>
-            </div>
-
-            {/* Low Risk Card */}
-            <div className="p-4 rounded-xl bg-emerald-950/30 border border-emerald-500/60 shadow-lg shadow-emerald-950/30 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase text-emerald-400 tracking-wider">
-                  Low Risk (0–25)
-                </span>
-                <span className="w-3 h-3 rounded-full bg-emerald-500"></span>
-              </div>
-              <p className="text-3xl font-black text-white font-mono">
-                {zoneBreakdown.lowZones.length} <span className="text-xs font-normal text-emerald-300">Nominal Zones</span>
-              </p>
-              <div className="space-y-1 text-xs text-slate-300 pt-1 border-t border-emerald-500/20">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Guwahati Urban Rim</span>
-                  <strong className="text-emerald-400 font-mono">18</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Agartala Basin</span>
-                  <strong className="text-emerald-400 font-mono">12</strong>
-                </div>
-              </div>
-              <span className="text-[10px] font-bold text-emerald-400 block pt-1 uppercase">
-                Action: Standard Periodic Check
-              </span>
-            </div>
-          </div>
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          <KPICard
+            title="Elevated Sectors"
+            value={zoneBreakdown.critical.length + zoneBreakdown.high.length}
+            subtitle={`${zoneBreakdown.critical.length} Critical · ${zoneBreakdown.high.length} High`}
+            icon={AlertTriangle}
+            accentColor="red"
+            change="Heuristic"
+            changeType={zoneBreakdown.critical.length > 0 ? 'negative' : 'neutral'}
+            onClick={() => onNavigate('live-map')}
+          />
+          <KPICard
+            title="Advisories & Drafts"
+            value={alerts.length}
+            subtitle={`${alerts.filter(a => a.status === 'Pending Review').length} Pending Review`}
+            icon={ShieldAlert}
+            accentColor="orange"
+            change="Sim Mode"
+            changeType="warning"
+            onClick={() => onNavigate('alerts')}
+          />
+          <KPICard
+            title="Virtual Sensors"
+            value={sensorStats.total}
+            subtitle={`${sensorStats.online} Online · ${sensorStats.offline} Offline`}
+            icon={Activity}
+            accentColor="cyan"
+            change={`${sensorStats.warning} Alert`}
+            changeType={sensorStats.warning > 0 ? 'warning' : 'positive'}
+            onClick={() => onNavigate('sensors')}
+          />
+          <KPICard
+            title="Tracked Roads"
+            value={roads.length}
+            subtitle={`${roadBreakdown.blocked.length} Blocked (Demo)`}
+            icon={Truck}
+            accentColor="amber"
+            change={`${roadBreakdown.partial.length} Partial`}
+            changeType="neutral"
+            onClick={() => onNavigate('road-connectivity')}
+          />
+          <KPICard
+            title="Rainfall Index"
+            value={`${analytics?.kpis?.rainfallRiskIndex ?? 0}/100`}
+            subtitle="Dataset mean index"
+            icon={Droplets}
+            accentColor="blue"
+            change="24h"
+            changeType="neutral"
+            onClick={() => onNavigate('weather')}
+          />
+          <KPICard
+            title="Mean Sector Score"
+            value={`${analytics?.kpis?.averageRiskScore ?? 0}/100`}
+            subtitle="Heuristic v2.0"
+            icon={Cpu}
+            accentColor="emerald"
+            change="Auditable"
+            changeType="positive"
+            onClick={() => onNavigate('ai-predictions')}
+          />
         </div>
+      )}
 
-        {/* ------------------------------------------------------------------------- */}
-        {/* PANEL 2: Road Connectivity Status */}
-        {/* ------------------------------------------------------------------------- */}
-        <div className="glass-panel rounded-2xl p-5 border border-slate-800 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
-            <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
-                <Truck className="w-4 h-4" />
-              </span>
-              <h4 className="text-sm font-bold text-white uppercase tracking-wider">
-                PANEL 2: Road Connectivity Status & Lifeline Corridors
-              </h4>
-            </div>
-
-            <div className="flex items-center gap-3 text-xs font-bold">
-              <span className="text-emerald-400">{roadBreakdown.open.length} Open</span>
-              <span className="text-amber-400">{roadBreakdown.atRisk.length} At-Risk</span>
-              <span className="text-orange-400">{roadBreakdown.partiallyBlocked.length} Partially Blocked</span>
-              <span className="text-red-400">{roadBreakdown.blocked.length} Blocked</span>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-300">
-              <thead className="bg-slate-900/90 text-[10px] uppercase font-bold tracking-wider text-slate-400 border-b border-slate-800">
-                <tr>
-                  <th className="py-2.5 px-3">Highway / Artery</th>
-                  <th className="py-2.5 px-3">State / District</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3">Risk Assessment</th>
-                  <th className="py-2.5 px-3">Cause / Blockage Condition</th>
-                  <th className="py-2.5 px-3">Est. Clearance</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/80">
-                {roads.map(r => (
-                  <tr key={r.id} className="hover:bg-slate-800/40 transition-colors">
-                    <td className="py-2.5 px-3 font-bold text-white">
-                      {r.road_name} <span className="text-cyan-400 font-mono">({r.highway_no})</span>
-                    </td>
-                    <td className="py-2.5 px-3 text-slate-400">{r.district}, {r.state}</td>
-                    <td className="py-2.5 px-3">
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
-                          r.status === 'Blocked' || r.status === 'Critical'
-                            ? 'bg-red-500/20 text-red-400 border border-red-500/40'
-                            : r.status === 'Partially Blocked'
-                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                            : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                        }`}
-                      >
-                        {r.status}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <RiskBadge level={r.risk_level} size="sm" />
-                    </td>
-                    <td className="py-2.5 px-3 text-slate-300 max-w-xs truncate">
-                      {r.blockage_cause || 'Clear for traffic'}
-                    </td>
-                    <td className="py-2.5 px-3 font-mono text-cyan-300">
-                      {r.estimated_clearance_time || 'Normal'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* ------------------------------------------------------------------------- */}
-        {/* PANEL 3: Weather-Linked Risk Forecast (24h, 48h, 72h Tabs) */}
-        {/* ------------------------------------------------------------------------- */}
-        <div className="glass-panel rounded-2xl p-5 border border-slate-800 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
-            <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-blue-500/20 text-blue-400 border border-blue-500/30">
-                <Clock className="w-4 h-4" />
-              </span>
-              <div>
-                <h4 className="text-sm font-bold text-white uppercase tracking-wider">
-                  PANEL 3: Weather-Linked Risk Forecast
-                </h4>
-                <p className="text-xs text-slate-400">Multi-horizon predictive risk score mapped against precipitation intensity</p>
-              </div>
-            </div>
-
-            {/* Forecast Tab Buttons */}
-            <div className="flex items-center bg-slate-900 border border-slate-700 rounded-xl p-1 text-xs">
-              <button
-                onClick={() => setForecastTab('24h')}
-                className={`px-3 py-1 rounded-lg font-bold transition-all ${
-                  forecastTab === '24h' ? 'bg-cyan-500 text-slate-950 shadow' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                Next 24 Hours
-              </button>
-              <button
-                onClick={() => setForecastTab('48h')}
-                className={`px-3 py-1 rounded-lg font-bold transition-all ${
-                  forecastTab === '48h' ? 'bg-cyan-500 text-slate-950 shadow' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                Next 48 Hours
-              </button>
-              <button
-                onClick={() => setForecastTab('72h')}
-                className={`px-3 py-1 rounded-lg font-bold transition-all ${
-                  forecastTab === '72h' ? 'bg-cyan-500 text-slate-950 shadow' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                Next 72 Hours
-              </button>
-            </div>
-          </div>
-
-          <div className="h-56 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={forecastDataMap[forecastTab]} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="riskG" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#ef4444" stopOpacity={0.8}/>
-                    <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
-                  </linearGradient>
-                  <linearGradient id="rainG" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.7}/>
-                    <stop offset="95%" stopColor="#06b6d4" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="time" stroke="#64748b" fontSize={10} />
-                <YAxis domain={[0, 100]} stroke="#64748b" fontSize={10} />
-                <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px', fontSize: '11px' }} />
-                <Area type="monotone" dataKey="risk" stroke="#ef4444" strokeWidth={2.5} fillOpacity={1} fill="url(#riskG)" name="Predicted Risk Score (0-100)" />
-                <Area type="monotone" dataKey="rainfall" stroke="#06b6d4" strokeWidth={2} fillOpacity={0.5} fill="url(#rainG)" name="Rainfall mm/hr" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs">
-            <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
-              <span className="text-slate-400 font-medium">Forecast Summary:</span>
-              <p className="text-white font-bold mt-0.5">
-                {forecastTab === '24h' ? 'Critical peak risk expected between 12:00 and 18:00' :
-                 forecastTab === '48h' ? 'Elevated hazard across Arunachal & Meghalaya before waning on Day 2' :
-                 'Stabilization expected beyond 48 hours as monsoon front departs'}
-              </p>
-            </div>
-            <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
-              <span className="text-slate-400 font-medium">Hydrological Threshold:</span>
-              <p className="text-amber-400 font-bold mt-0.5">Saturation exceeds 85% until hour +28</p>
-            </div>
-            <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
-              <span className="text-slate-400 font-medium">Advisory Action:</span>
-              <p className="text-cyan-400 font-bold mt-0.5">Pre-position SDRF rescue boats & heavy excavators</p>
-            </div>
-          </div>
-        </div>
-
-        {/* ------------------------------------------------------------------------- */}
-        {/* PANEL 4: Emergency Response Prioritization */}
-        {/* ------------------------------------------------------------------------- */}
-        <div className="glass-panel rounded-2xl p-5 border border-slate-800 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
-            <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-red-500/20 text-red-400 border border-red-500/30">
-                <LifeBuoy className="w-4 h-4" />
-              </span>
-              <div>
-                <h4 className="text-sm font-bold text-white uppercase tracking-wider">
-                  PANEL 4: Autonomous Emergency Response Prioritization
-                </h4>
-                <p className="text-xs text-slate-400">
-                  Algorithmic ranking: Severity (40%) + Population Exposed (25%) + Road Connectivity (20%) + Proximity (15%)
-                </p>
-              </div>
-            </div>
-
+      {/* Map Preview + AI Intelligence Briefing */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-8 space-y-2">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-[#14243A] uppercase tracking-wider">
+              Geospatial Twin &amp; Risk Map Preview
+            </h3>
             <button
-              onClick={() => onNavigate('emergency-response')}
-              className="text-xs text-cyan-400 hover:underline font-bold flex items-center gap-1"
+              type="button"
+              onClick={() => onNavigate('live-map')}
+              className="text-xs text-[#2563EB] hover:underline font-semibold flex items-center gap-1"
             >
-              <span>Dispatch Teams Console</span>
+              <span>Open Full 3D/2D Workspace</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
           </div>
+          <RiskMap
+            locations={locations}
+            sensors={sensors}
+            incidents={incidents}
+            roads={roads}
+            selectedLocation={selectedLoc}
+            onSelectLocation={setSelectedLoc}
+            onOpenExplainability={onOpenExplainability}
+            onOpenBroadcast={onOpenBroadcast}
+            height="430px"
+          />
+        </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {prioritizedIncidents.slice(0, 6).map((inc, index) => (
-              <div
-                key={inc.id}
-                className="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-red-500/40 transition-all space-y-2 relative"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono font-bold text-slate-400">
-                    Rank #{index + 1} | {inc.id}
-                  </span>
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase border ${inc.badgeColor}`}>
-                    {inc.priorityLabel}
-                  </span>
-                </div>
-
-                <h5 className="text-xs font-bold text-white truncate">{inc.title}</h5>
-                <p className="text-[10px] text-slate-400 flex items-center gap-1">
-                  <MapPin className="w-3 h-3 text-cyan-400" />
-                  {inc.location} ({inc.district}, {inc.state})
-                </p>
-
-                <div className="grid grid-cols-2 gap-1.5 p-2 rounded-lg bg-slate-950 text-[10px] font-mono">
-                  <div>
-                    <span className="text-slate-500 block">People Affected:</span>
-                    <strong className="text-white font-bold">{inc.people_affected} residents</strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block">Road Status:</span>
-                    <strong className="text-amber-400">{inc.road_status}</strong>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between text-[10px] pt-1 border-t border-slate-800">
-                  <span className="text-red-400 font-bold">{inc.sla}</span>
-                  <button
-                    onClick={() => onNavigate('emergency-response')}
-                    className="text-cyan-400 hover:underline font-semibold flex items-center gap-0.5"
-                  >
-                    <span>Mobilize</span>
-                    <ChevronRight className="w-3 h-3" />
-                  </button>
-                </div>
+        {/* Right Intelligence Column */}
+        <div className="lg:col-span-4 space-y-4">
+          {/* AI Intelligence Briefing */}
+          <div className="tv-card rounded-2xl p-5 space-y-3">
+            <div className="flex items-center justify-between border-b border-[#EEF4FA] pb-2.5">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#089DAD]" />
+                <h3 className="text-sm font-bold text-[#14243A]">AI Intelligence Briefing</h3>
               </div>
-            ))}
+              <button
+                type="button"
+                onClick={handleLoadBriefing}
+                disabled={loadingBriefing}
+                className="text-[11px] font-semibold text-[#2563EB] hover:underline"
+              >
+                {loadingBriefing ? 'Summarizing...' : briefing ? 'Refresh' : 'Generate'}
+              </button>
+            </div>
+
+            {briefing ? (
+              <div className="space-y-2.5 text-xs">
+                <p className="text-[#14243A] leading-relaxed">{briefing.currentSituation}</p>
+                <p className="text-[#64748B] text-[11px]">{briefing.recommendedResponse}</p>
+                <span className="inline-block text-[10px] font-mono-num px-2 py-0.5 rounded bg-[#EEF4FA] text-[#475569]">
+                  {briefing.dataConfidence}
+                </span>
+              </div>
+            ) : (
+              <div className="text-xs text-[#64748B] space-y-2">
+                <p>
+                  Tracking <strong>{locations.length}</strong> monitored sectors and{' '}
+                  <strong>{incidents.filter(i => i.status !== 'Resolved').length}</strong> unresolved incidents.
+                </p>
+                {onOpenCopilot && (
+                  <button
+                    type="button"
+                    onClick={onOpenCopilot}
+                    className="w-full py-2 rounded-xl bg-[#EFF6FF] hover:bg-blue-100 text-[#2563EB] font-semibold border border-[#BFDBFE]"
+                  >
+                    Ask TERRAVION Copilot
+                  </button>
+                )}
+              </div>
+            )}
           </div>
+
+          {/* Risk Classification Breakdown */}
+          <div className="tv-card rounded-2xl p-5 space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+              Sector Risk Distribution
+            </h3>
+            <div className="space-y-2 text-xs">
+              {[
+                { label: 'Critical (76–100)', count: zoneBreakdown.critical.length, color: 'bg-[#DC2626]' },
+                { label: 'High (51–75)', count: zoneBreakdown.high.length, color: 'bg-[#EA580C]' },
+                { label: 'Moderate (26–50)', count: zoneBreakdown.moderate.length, color: 'bg-[#F59E0B]' },
+                { label: 'Low (0–25)', count: zoneBreakdown.low.length, color: 'bg-[#16A34A]' }
+              ].map(row => (
+                <div key={row.label} className="space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-[#14243A] font-medium">{row.label}</span>
+                    <span className="font-mono-num font-bold text-[#14243A]">{row.count}</span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-[#EEF4FA] overflow-hidden">
+                    <div
+                      className={`h-full ${row.color}`}
+                      style={{ width: `${locations.length ? (row.count / locations.length) * 100 : 0}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* System Health Quick Card */}
+          <div className="tv-card rounded-2xl p-4 flex items-center justify-between text-xs">
+            <div className="flex items-center gap-2.5">
+              <Database className="w-4 h-4 text-[#089DAD]" />
+              <div>
+                <p className="font-bold text-[#14243A]">Data &amp; API Diagnostics</p>
+                <p className="text-[11px] text-[#64748B]">Mode: {dataMode} · Check adapters</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('api-health')}
+              className="px-3 py-1.5 rounded-lg bg-[#F5F8FC] border border-[#DCE5EF] font-semibold text-[#2563EB] hover:bg-[#EFF6FF]"
+            >
+              Inspect
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Rainfall Trend Chart + Recent Incident Timeline */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7 tv-card rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between border-b border-[#EEF4FA] pb-2.5">
+            <div>
+              <h3 className="text-sm font-bold text-[#14243A]">
+                {hourlyForecast.length > 0 ? '24h Open-Meteo Precipitation Forecast' : 'Sector 24h Rainfall Comparison'}
+              </h3>
+              <p className="text-xs text-[#64748B]">
+                {hourlyForecast.length > 0 ? 'Live hourly forecast (mm)' : 'Monitored sector rainfall (mm)'}
+              </p>
+            </div>
+            <Clock className="w-4 h-4 text-[#2563EB]" />
+          </div>
+          <div className="h-56 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={rainfallTrendChart} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                <XAxis dataKey="time" stroke="#64748B" fontSize={10} />
+                <YAxis stroke="#64748B" fontSize={10} />
+                <Tooltip contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#DCE5EF', borderRadius: '10px', fontSize: '11px' }} />
+                <Area type="monotone" dataKey="rainfall" stroke="#2563EB" fill="#DBEAFE" strokeWidth={2} name="Rainfall (mm)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="lg:col-span-5 tv-card rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between border-b border-[#EEF4FA] pb-2.5">
+            <h3 className="text-sm font-bold text-[#14243A]">Recent Incident Timeline</h3>
+            <button
+              type="button"
+              onClick={() => onNavigate('incident-management')}
+              className="text-xs font-semibold text-[#2563EB] hover:underline"
+            >
+              Review Queue →
+            </button>
+          </div>
+
+          {incidents.length === 0 ? (
+            <div className="py-10 text-center text-xs text-[#64748B]">
+              <CheckCircle2 className="w-6 h-6 text-[#16A34A] mx-auto mb-1" />
+              No incidents recorded in this filter.
+            </div>
+          ) : (
+            <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
+              {incidents.slice(0, 5).map(inc => (
+                <div key={inc.id} className="p-3 rounded-xl bg-[#F5F8FC] border border-[#DCE5EF] space-y-1 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono-num text-[10px] font-bold text-[#2563EB]">{inc.id}</span>
+                    <RiskBadge level={inc.severity} size="sm" />
+                  </div>
+                  <p className="font-semibold text-[#14243A] truncate">{inc.title}</p>
+                  <p className="text-[11px] text-[#64748B] flex items-center gap-1">
+                    <MapPin className="w-3 h-3 text-[#089DAD]" />
+                    {inc.district}, {inc.state} · Status: {inc.status}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Road Disruption Overview Table */}
+      <div className="tv-card rounded-2xl p-5 space-y-3">
+        <div className="flex items-center justify-between border-b border-[#EEF4FA] pb-2.5">
+          <div>
+            <h3 className="text-sm font-bold text-[#14243A]">Road Connectivity Overview (Sample Dataset)</h3>
+            <p className="text-xs text-[#64748B]">Demo corridor inventory — verify live conditions with local authorities</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('road-connectivity')}
+            className="text-xs font-semibold text-[#2563EB] hover:underline"
+          >
+            All Corridors →
+          </button>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-[#F5F8FC] text-[10px] uppercase tracking-wider text-[#64748B] border-b border-[#DCE5EF]">
+              <tr>
+                <th className="py-2.5 px-3">Highway</th>
+                <th className="py-2.5 px-3">District / State</th>
+                <th className="py-2.5 px-3">Demo Status</th>
+                <th className="py-2.5 px-3">Risk</th>
+                <th className="py-2.5 px-3">Notes</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EEF4FA]">
+              {roads.map(r => (
+                <tr key={r.id} className="hover:bg-[#F5F8FC]">
+                  <td className="py-2.5 px-3 font-semibold text-[#14243A]">
+                    {r.road_name} <span className="font-mono-num text-[#2563EB]">({r.highway_no})</span>
+                  </td>
+                  <td className="py-2.5 px-3 text-[#64748B]">{r.district}, {r.state}</td>
+                  <td className="py-2.5 px-3 font-semibold text-[#14243A]">{r.status}</td>
+                  <td className="py-2.5 px-3"><RiskBadge level={r.risk_level} size="sm" /></td>
+                  <td className="py-2.5 px-3 text-[#64748B] max-w-xs truncate">{r.blockage_cause || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

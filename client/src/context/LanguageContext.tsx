@@ -1,198 +1,173 @@
 import React, { createContext, useContext, useState } from 'react';
 
-export type LanguageCode = 'en' | 'hi' | 'mr' | 'as' | 'bn' | 'kha' | 'miz' | 'mni' | 'ne';
+export type LanguageCode = 'en' | 'hi' | 'as' | 'bn' | 'kha' | 'miz' | 'mni' | 'ne';
 
 export interface LanguageInfo {
   code: LanguageCode;
   label: string;
   nativeLabel: string;
+  coverage: 'full' | 'partial';
 }
 
 export const SUPPORTED_LANGUAGES: LanguageInfo[] = [
-  { code: 'en', label: 'English', nativeLabel: 'English' },
-  { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी' },
-  { code: 'mr', label: 'Marathi', nativeLabel: 'मराठी' },
-  { code: 'as', label: 'Assamese', nativeLabel: 'অসমীয়া' },
-  { code: 'bn', label: 'Bengali', nativeLabel: 'বাংলা' },
-  { code: 'kha', label: 'Khasi', nativeLabel: 'Khasi' },
-  { code: 'miz', label: 'Mizo', nativeLabel: 'Mizo' },
-  { code: 'mni', label: 'Manipuri', nativeLabel: 'মৈতৈলোন্' },
-  { code: 'ne', label: 'Nepali', nativeLabel: 'नेपाली' },
+  { code: 'en', label: 'English', nativeLabel: 'English', coverage: 'full' },
+  { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी', coverage: 'full' },
+  { code: 'as', label: 'Assamese', nativeLabel: 'অসমীয়া', coverage: 'partial' },
+  { code: 'bn', label: 'Bengali', nativeLabel: 'বাংলা', coverage: 'partial' },
+  { code: 'kha', label: 'Khasi', nativeLabel: 'Khasi', coverage: 'partial' },
+  { code: 'miz', label: 'Mizo', nativeLabel: 'Mizo', coverage: 'partial' },
+  { code: 'mni', label: 'Manipuri', nativeLabel: 'মৈতৈলোন্', coverage: 'partial' },
+  { code: 'ne', label: 'Nepali', nativeLabel: 'नेपाली', coverage: 'partial' }
 ];
 
-const translations: Record<string, Record<string, string>> = {
+const translations: Record<LanguageCode, Record<string, string>> = {
   en: {
-    appTitle: 'NER-WATCH AI',
-    appTagline: 'Intelligent Disaster Preparedness for a Resilient Northeast',
-    ministry: 'Ministry of Development of North Eastern Region (MDoNER)',
-    launchDashboard: 'Launch Command Dashboard',
-    exploreRiskZones: 'Explore Live Risk Map',
+    appTitle: 'TERRAVION AI',
+    appTagline: 'Predict Earlier. Protect Better.',
+    subtitle: 'Geospatial AI & Disaster Intelligence Platform (Research Prototype)',
+    launchDashboard: 'Launch Command Center',
+    exploreRiskZones: 'Explore Risk Map',
+    runSimulation: 'Run Interactive Simulation',
     dashboard: 'Command Center',
-    liveMap: 'Live GIS Risk Map',
-    aiPredictions: 'AI Predictions',
-    rainfallWeather: 'Rainfall & Weather',
-    sensorMonitoring: 'Sensor Intelligence',
+    liveMap: '3D & 2D GIS Twin',
+    dataIntegration: 'Data Sources & Status',
+    aiPredictions: 'What-If Simulation Lab',
+    offlineSync: 'Offline Sync Queue',
+    rainfallWeather: 'Weather Intelligence',
+    sensorMonitoring: 'Sensor Lab & Telemetry',
     landslideReports: 'Incident Reporting',
-    incidentManagement: 'Incident Management',
-    roadConnectivity: 'Road & Infrastructure',
-    alerts: 'Alerts & Notifications',
-    emergencyResponse: 'Emergency Response',
-    analytics: 'Analytics & Reports',
-    userManagement: 'User Management',
+    incidentManagement: 'Incident Review Queue',
+    roadConnectivity: 'Roads & Infrastructure',
+    alerts: 'Alerts & Draft Review',
+    emergencyResponse: 'Emergency Coordination',
+    analytics: 'Geospatial Analytics',
+    apiHealth: 'System Health & Modes',
     architecture: 'System Architecture',
+    userManagement: 'Access & RBAC',
     logout: 'Sign Out',
-    activeHighRiskZones: 'Active High-Risk Zones',
-    criticalAlerts: 'Critical Alerts',
-    monitoredSensors: 'Monitored Sensors',
-    affectedRoads: 'Affected Roads',
-    rainfallRiskIndex: 'Rainfall Risk Index',
-    aiPredictionConfidence: 'AI Prediction Confidence',
-    whyAtRisk: 'Why This Area Is at Risk',
-    runAiPrediction: 'Run AI Prediction',
-    submitReport: 'Submit Incident Report',
-    offlineMode: 'Offline Mode Active',
-    onlineMode: 'Live Telemetry Connected',
-    searchPlaceholder: 'Search zones, highways, sensors...',
-    alertBanner: 'Heavy rainfall detected. Landslide risk is high in vulnerable hill corridors. Stay alert and avoid steep slopes.'
+    login: 'Sign In',
+    activeHighRiskZones: 'Elevated Risk Sectors',
+    criticalAlerts: 'Active Advisories',
+    monitoredSensors: 'Telemetry Nodes',
+    affectedRoads: 'Disrupted Corridors',
+    rainfallRiskIndex: 'Precipitation Index',
+    aiPredictionConfidence: 'Model Reliability',
+    whyAtRisk: 'Inspect Risk Attribution',
+    runAiPrediction: 'Run Simulation',
+    submitReport: 'Submit Field Report',
+    offlineMode: 'Offline Cache Mode',
+    onlineMode: 'Backend Connected',
+    searchPlaceholder: 'Search zones, districts, corridors, sensors (Ctrl+K)...',
+    alertBanner: 'Research Prototype Notice: Simulated and open-meteorological feeds active. Critical advisories require authorized officer review before publication.',
+    partialLangNotice: 'Partial UI translation: Critical emergency wording requires verified translation and officer review.'
   },
   hi: {
-    appTitle: 'एनईआर-वॉच एआई',
-    appTagline: 'एक लचीले पूर्वोत्तर के लिए बुद्धिमान आपदा तैयारी',
-    ministry: 'उत्तर पूर्वी क्षेत्र विकास मंत्रालय (MDoNER)',
-    launchDashboard: 'कमांड डैशबोर्ड शुरू करें',
-    exploreRiskZones: 'लाइव जोखिम मानचित्र देखें',
+    appTitle: 'टेरावियन एआई (TERRAVION AI)',
+    appTagline: 'पहले अनुमान लगाएं। बेहतर सुरक्षा करें।',
+    subtitle: 'भू-स्थानिक एआई और आपदा इंटेलिजेंस प्लेटफ़ॉर्म (शोध प्रोटोटाइप)',
+    launchDashboard: 'कमांड सेंटर खोलें',
+    exploreRiskZones: 'जोखिम मानचित्र देखें',
+    runSimulation: 'इंटरैक्टिव सिमुलेशन चलाएं',
     dashboard: 'कमांड सेंटर',
-    liveMap: 'लाइव जीआईएस जोखिम मानचित्र',
-    aiPredictions: 'एआई पूर्वानुमान',
-    rainfallWeather: 'वर्षा और मौसम',
-    sensorMonitoring: 'सेंसर इंटेलिजेंस',
+    liveMap: '3D और 2D जीआईएस ट्विन',
+    dataIntegration: 'डेटा स्रोत और स्थिति',
+    aiPredictions: 'सिमुलेशन प्रयोगशाला',
+    offlineSync: 'ऑफ़लाइन सिंक कतार',
+    rainfallWeather: 'मौसम और वर्षा खुफिया',
+    sensorMonitoring: 'सेंसर लैब और टेलीमेट्री',
     landslideReports: 'घटना रिपोर्टिंग',
-    incidentManagement: 'घटना प्रबंधन',
-    roadConnectivity: 'सड़क व अवसंरचना',
-    alerts: 'चेतावनी एवं सूचनाएं',
-    emergencyResponse: 'आपातकालीन प्रतिक्रिया',
-    analytics: 'एनालिटिक्स व रिपोर्ट',
-    userManagement: 'उपयोगकर्ता प्रबंधन',
-    architecture: 'सिस्टम वास्तुकला',
+    incidentManagement: 'घटना समीक्षा कतार',
+    roadConnectivity: 'सड़क व बुनियादी ढांचा',
+    alerts: 'चेतावनी व ड्राफ्ट समीक्षा',
+    emergencyResponse: 'आपातकालीन समन्वय',
+    analytics: 'भू-स्थानिक विश्लेषण',
+    apiHealth: 'सिस्टम स्वास्थ्य व मोड',
+    architecture: 'सिस्टम आर्किटेक्चर',
+    userManagement: 'पहुंच और आरबीएसी',
     logout: 'साइन आउट',
-    activeHighRiskZones: 'सक्रिय उच्च-जोखिम क्षेत्र',
-    criticalAlerts: 'गंभीर चेतावनियाँ',
-    monitoredSensors: 'निगरानी वाले सेंसर',
-    affectedRoads: 'प्रभावित सड़कें',
-    rainfallRiskIndex: 'वर्षा जोखिम सूचकांक',
-    aiPredictionConfidence: 'एआई पूर्वानुमान सटीकता',
-    whyAtRisk: 'यह क्षेत्र जोखिम में क्यों है?',
-    runAiPrediction: 'एआई पूर्वानुमान चलाएं',
-    submitReport: 'घटना रिपोर्ट दर्ज करें',
-    offlineMode: 'ऑफ़लाइन मोड सक्रिय',
-    onlineMode: 'लाइव टेलीमेट्री कनेक्टेड',
-    searchPlaceholder: 'क्षेत्र, राजमार्ग, सेंसर खोजें...',
-    alertBanner: 'भारी वर्षा दर्ज की गई है। आपके क्षेत्र में भूस्खलन का खतरा अधिक है। सतर्क रहें और संवेदनशील ढलानों से बचें।'
-  },
-  mr: {
-    appTitle: 'एनईआर-वॉच एआय',
-    appTagline: 'लवचिक पूर्वोत्तरासाठी बुद्धिमान आपत्ती पूर्वतयारी',
-    ministry: 'उत्तर पूर्व क्षेत्र विकास मंत्रालय (MDoNER)',
-    launchDashboard: 'कमांड डॅशबोर्ड सुरू करा',
-    exploreRiskZones: 'थेट जोखीम नकाशा पहा',
-    dashboard: 'कमांड सेंटर',
-    liveMap: 'थेट जीआयएस जोखीम नकाशा',
-    aiPredictions: 'एआय अंदाज',
-    rainfallWeather: 'पाऊस आणि हवामान',
-    sensorMonitoring: 'सेन्सर बुद्धिमत्ता',
-    landslideReports: 'घटना नोंदणी',
-    incidentManagement: 'घटना व्यवस्थापन',
-    roadConnectivity: 'रस्ते व पायाभूत सुविधा',
-    alerts: 'इशारे आणि सूचना',
-    emergencyResponse: 'आपत्कालीन प्रतिसाद',
-    analytics: 'अहवाल आणि विश्लेषण',
-    userManagement: 'वापरकर्ता व्यवस्थापन',
-    architecture: 'प्रणाली रचना',
-    logout: 'साइन आउट',
-    activeHighRiskZones: 'सक्रिय उच्च-जोखीम क्षेत्रे',
-    criticalAlerts: 'गंभीर इशारे',
-    monitoredSensors: 'निरीक्षण सेन्सर्स',
-    affectedRoads: 'बाधित रस्ते',
-    rainfallRiskIndex: 'पाऊस जोखीम निर्देशांक',
-    aiPredictionConfidence: 'एआय अंदाज अचूकता',
-    whyAtRisk: 'हा भाग धोक्यात का आहे?',
-    runAiPrediction: 'एआय अंदाज चालवा',
-    submitReport: 'घटना अहवाल पाठवा',
-    offlineMode: 'ऑफलाइन मोड सक्रिय',
-    onlineMode: 'थेट टेलिमेमट्री जोडलेली आहे',
-    searchPlaceholder: 'परिसर, महामार्ग, सेन्सर्स शोधा...',
-    alertBanner: 'मुसळधार पाऊस नोंदवला गेला आहे. दरड कोसळण्याचा मोठा धोका आहे. सतर्क राहा आणि धोकादायक उतार टाळा.'
+    login: 'साइन इन',
+    activeHighRiskZones: 'उच्च जोखिम क्षेत्र',
+    criticalAlerts: 'सक्रिय चेतावनियाँ',
+    monitoredSensors: 'सेंसर नोड्स',
+    affectedRoads: 'बाधित मार्ग',
+    rainfallRiskIndex: 'वर्षा सूचकांक',
+    aiPredictionConfidence: 'मॉडल विश्वसनीयता',
+    whyAtRisk: 'जोखिम विश्लेषण देखें',
+    runAiPrediction: 'सिमुलेशन चलाएं',
+    submitReport: 'रिपोर्ट दर्ज करें',
+    offlineMode: 'ऑफ़लाइन कैश मोड',
+    onlineMode: 'बैकएंड कनेक्टेड',
+    searchPlaceholder: 'क्षेत्र, जिला, राजमार्ग या सेंसर खोजें (Ctrl+K)...',
+    alertBanner: 'शोध प्रोटोटाइप सूचना: ओपन-मौसम और डेमो डेटा सक्रिय। किसी भी आधिकारिक चेतावनी के प्रकाशन से पहले अधिकारी की समीक्षा अनिवार्य है।',
+    partialLangNotice: 'आंशिक अनुवाद: आपातकालीन चेतावनियों के लिए सत्यापित अनुवाद और अधिकारी समीक्षा आवश्यक है।'
   },
   as: {
-    appTitle: 'NER-WATCH AI',
-    appTagline: 'উত্তৰ-পূবৰ দুৰ্যোগ ব্যৱস্থাপনাৰ এআই মঞ্চ',
-    ministry: 'উত্তৰ পূব অঞ্চল উন্নয়ন মন্ত্ৰালয় (MDoNER)',
-    launchDashboard: 'কমাণ্ড ডেশ্বব’ৰ্ড খোলক',
-    dashboard: 'কমাণ্ড কেন্দ্ৰ',
-    liveMap: 'লাইভ জিআইএছ মানচিত্ৰ',
-    aiPredictions: 'এআই ভৱিষ্যদ্বাণী',
+    appTitle: 'TERRAVION AI',
+    appTagline: 'আগতিয়া অনুমান। সুৰক্ষিত ভৱিষ্যৎ।',
+    launchDashboard: 'কমাণ্ড চেণ্টাৰ খোলক',
+    exploreRiskZones: 'জিআইএছ মানচিত্ৰ',
+    dashboard: 'কমাণ্ড চেণ্টাৰ',
+    liveMap: '3D আৰু 2D জিআইএছ',
+    aiPredictions: 'চিমুলেচন লেব',
     alerts: 'সতৰ্কবাৰ্তা',
-    alertBanner: 'প্ৰবল বৃষ্টিপাত ধৰা পৰিছে। পাহাৰীয়া অঞ্চলত ভূমিস্খলনৰ আশংকা অতি বেছি। সতৰ্ক থাকক।'
+    alertBanner: 'গৱেষণা প্ৰটোটাইপ: আনুষ্ঠানিক সতৰ্কবাৰ্তা প্ৰকাশৰ পূৰ্বে বিষয়াৰ পৰ্যালোচনা আৱশ্যক।',
+    partialLangNotice: 'আংশিক অসমীয়া অনুবাদ সক্ৰিয়। গুৰুত্বপূৰ্ণ বাৰ্তাৰ বাবে বিষয়াৰ অনুমোদন আৱশ্যক।'
   },
   bn: {
-    appTitle: 'NER-WATCH AI',
-    appTagline: 'উত্তর-পূর্বাঞ্চলের জন্য দুর্যোগ ব্যবস্থাপনা প্ল্যাটফর্ম',
-    ministry: 'উত্তর পূর্বাঞ্চল উন্নয়ন মন্ত্রক (MDoNER)',
-    launchDashboard: 'কমান্ড ড্যাশবোর্ড খুলুন',
+    appTitle: 'TERRAVION AI',
+    appTagline: 'আগেই পূর্বাভাস, আরও সুরক্ষা।',
+    launchDashboard: 'কমান্ড সেন্টার খুলুন',
+    exploreRiskZones: 'ঝুঁকি মানচিত্র',
     dashboard: 'কমান্ড সেন্টার',
-    liveMap: 'লাইভ জিআইএস ম্যাপ',
-    aiPredictions: 'এআই পূর্বাভাস',
+    liveMap: '3D ও 2D জিআইএস',
+    aiPredictions: 'সিমুলেশন ল্যাব',
     alerts: 'সতর্কবার্তা',
-    alertBanner: 'ভারী বৃষ্টিপাত রেকর্ড করা হয়েছে। পাহাড়ে ভূমিধসের ঝুঁকি খুব বেশি। সতর্ক থাকুন।'
+    alertBanner: 'গবেষণা প্রোটোটাইপ: যেকোনো সরকারি সতর্কবার্তা প্রকাশের আগে কর্মকর্তার যাচাই প্রয়োজন।',
+    partialLangNotice: 'আংশিক বাংলা অনুবাদ সক্রিয়। জরুরি বার্তার জন্য যাচাইকৃত অনুবাদ ও অনুমোদন প্রয়োজন।'
   },
   kha: {
-    appTitle: 'NER-WATCH AI',
-    appTagline: 'Ka jingiada na ka jingtwa khyndew ha NE',
-    ministry: 'Ministry of Development of North Eastern Region (MDoNER)',
-    launchDashboard: 'Plie Dashboard',
+    appTitle: 'TERRAVION AI',
+    appTagline: 'Predict Earlier. Protect Better.',
+    launchDashboard: 'Plie Command Center',
     dashboard: 'Command Center',
-    liveMap: 'Map jingma',
-    aiPredictions: 'AI Prediction',
-    alerts: 'Jingkyrpad',
-    alertBanner: 'Slap jur bha. Ka jingma na ka jingtwa khyndew ka long kaba khraw. Sumar.'
+    liveMap: 'GIS Map Jingma',
+    alerts: 'Jingpynbna',
+    partialLangNotice: 'Partial Khasi UI labels. Critical alerts require verified translation and officer review.'
   },
   miz: {
-    appTitle: 'NER-WATCH AI',
-    appTagline: 'Chhiatrup venhimna atana AI hmang rualrem',
-    ministry: 'Ministry of Development of North Eastern Region (MDoNER)',
-    launchDashboard: 'Luhna',
+    appTitle: 'TERRAVION AI',
+    appTagline: 'Predict Earlier. Protect Better.',
+    launchDashboard: 'Command Center Hawng Rawh',
     dashboard: 'Command Center',
-    liveMap: 'Leimin Map',
-    aiPredictions: 'AI Hriattirna',
+    liveMap: 'GIS Leimin Map',
     alerts: 'Vanhriattirna',
-    alertBanner: 'Ruahtui a tlak nasat avangin leimin hlauhawm a sang hle. Fimkhur rawh u.'
+    partialLangNotice: 'Partial Mizo UI labels. Critical alerts require verified translation and officer review.'
   },
   mni: {
-    appTitle: 'NER-WATCH AI',
-    appTagline: 'অৱাং নোংপোক লমদমগী চীং তেম্বা ঙাকথোকপগী এআই প্লেটফোর্ম',
-    ministry: 'MDoNER',
-    launchDashboard: 'দেশবোর্দ হাংদোকউ',
+    appTitle: 'TERRAVION AI',
+    appTagline: 'Predict Earlier. Protect Better.',
+    launchDashboard: 'কমান্ড সেন্তর হাংদোকউ',
     dashboard: 'কমান্ড সেন্তর',
     liveMap: 'জিআইএস মেপ',
-    aiPredictions: 'এআই ৱার্নিং',
     alerts: 'চেকশিন ৱার্নিং',
-    alertBanner: 'নোং কন্না চূবনা মরম ওইদুনা চীং তেম্বগী অশোইবা লৈ। চেকশিন্না লৈবীয়ু।'
+    partialLangNotice: 'Partial Manipuri UI labels. Critical alerts require verified translation and officer review.'
   },
   ne: {
-    appTitle: 'NER-WATCH AI',
-    appTagline: 'पूर्वोत्तर विपद् व्यवस्थापन र पहिरो पूर्व चेतावनी प्रणाली',
-    ministry: 'MDoNER',
-    launchDashboard: 'ड्यासबोर्ड खोल्नुहोस्',
+    appTitle: 'TERRAVION AI',
+    appTagline: 'पहिले नै अनुमान, अझ राम्रो सुरक्षा।',
+    launchDashboard: 'कमान्ड सेन्टर खोल्नुहोस्',
     dashboard: 'कमान्ड सेन्टर',
-    liveMap: 'प्रत्यक्ष नक्सा',
-    aiPredictions: 'एआई भविष्यवाणी',
+    liveMap: '३डी र २डी जीआईएस नक्सा',
+    aiPredictions: 'सिमुलेसन ल्याब',
     alerts: 'सूचना तथा चेतावनी',
-    alertBanner: 'अत्यधिक वर्षा भइरहेको छ। पहिरोको उच्च जोखिम छ। सतर्क रहनुहोस्।'
+    alertBanner: 'अनुसन्धान प्रोटोटाइप सूचना: आधिकारिक चेतावनी जारी गर्नुअघि अधिकृतको समीक्षा आवश्यक छ।',
+    partialLangNotice: 'आंशिक नेपाली अनुवाद सक्रिय। आपत्कालीन सूचनाको लागि प्रमाणित अनुवाद आवश्यक छ।'
   }
 };
 
 interface LanguageContextType {
   language: LanguageCode;
+  languageInfo: LanguageInfo;
   setLanguage: (lang: LanguageCode) => void;
   t: (key: string) => string;
 }
@@ -200,14 +175,29 @@ interface LanguageContextType {
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [language, setLanguage] = useState<LanguageCode>('en');
+  const [language, setLanguageState] = useState<LanguageCode>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = window.localStorage.getItem('terravion_language') as LanguageCode | null;
+      if (saved && SUPPORTED_LANGUAGES.some(l => l.code === saved)) return saved;
+    }
+    return 'en';
+  });
+
+  const setLanguage = (lang: LanguageCode) => {
+    setLanguageState(lang);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('terravion_language', lang);
+    }
+  };
+
+  const languageInfo = SUPPORTED_LANGUAGES.find(l => l.code === language) || SUPPORTED_LANGUAGES[0];
 
   const t = (key: string): string => {
-    return translations[language]?.[key] || translations['en']?.[key] || key;
+    return translations[language]?.[key] || translations.en[key] || key;
   };
 
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, t }}>
+    <LanguageContext.Provider value={{ language, languageInfo, setLanguage, t }}>
       {children}
     </LanguageContext.Provider>
   );

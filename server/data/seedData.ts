@@ -1,55 +1,64 @@
 import { User, LocationData, SensorData, Incident, Alert, Road, EmergencyTeam, RiskPrediction } from '../types';
+import { hashPassword } from '../services/authService';
 
-export const initialUsers: User[] = [
+export const DEMO_ACCOUNTS: Array<{
+  id: string;
+  name: string;
+  email: string;
+  role: User['role'];
+  district: string;
+  state: string;
+  designation: string;
+  phone: string;
+}> = [
   {
-    id: 'usr-1',
-    name: 'Dr. Rajesh Sarma',
-    email: 'admin@nerwatch.gov.in',
-    password: 'admin123',
+    id: 'demo-admin',
+    name: 'Dr. Rajesh Sarma (Demo)',
+    email: 'admin@terravion.research',
     role: 'Super Admin',
     district: 'Kamrup Metropolitan',
     state: 'Assam',
-    designation: 'Chief Disaster Management Commissioner, MDoNER',
-    phone: '+91 94350 12345',
-    created_at: '2026-01-10T09:00:00Z'
+    designation: 'Research Lead & System Administrator (Sandbox)',
+    phone: '+91 94350 00001'
   },
   {
-    id: 'usr-2',
-    name: 'Pema Khandu Dorjee',
-    email: 'officer@nerwatch.gov.in',
-    password: 'officer123',
+    id: 'demo-officer',
+    name: 'Pema Khandu Dorjee (Demo)',
+    email: 'officer@terravion.research',
     role: 'District Administration',
     district: 'Tawang',
     state: 'Arunachal Pradesh',
-    designation: 'District Disaster Management Officer (DDMO)',
-    phone: '+91 94360 67890',
-    created_at: '2026-01-15T10:30:00Z'
+    designation: 'District Coordinator Profile (Sandbox)',
+    phone: '+91 94360 00002'
   },
   {
-    id: 'usr-3',
-    name: 'Temsula Jamir',
-    email: 'field@nerwatch.gov.in',
-    password: 'field123',
+    id: 'demo-field',
+    name: 'Temsula Jamir (Demo)',
+    email: 'field@terravion.research',
     role: 'Field Official',
     district: 'Kohima',
     state: 'Nagaland',
-    designation: 'Senior Geologist & Field Inspector, GSI NER',
-    phone: '+91 94361 54321',
-    created_at: '2026-02-01T11:15:00Z'
+    designation: 'Field Geotechnical Inspector (Sandbox)',
+    phone: '+91 94361 00003'
   },
   {
-    id: 'usr-4',
-    name: 'Lalrinsanga Sailo',
-    email: 'citizen@nerwatch.gov.in',
-    password: 'citizen123',
+    id: 'demo-citizen',
+    name: 'Lalrinsanga Sailo (Demo)',
+    email: 'citizen@terravion.research',
     role: 'Citizen',
     district: 'Aizawl',
     state: 'Mizoram',
-    designation: 'Community Volunteer & Resident',
-    phone: '+91 98620 98765',
-    created_at: '2026-02-10T14:20:00Z'
+    designation: 'Community Volunteer (Sandbox)',
+    phone: '+91 98620 00004'
   }
 ];
+
+export const initialUsers: User[] = DEMO_ACCOUNTS.map(acc => ({
+  ...acc,
+  passwordHash: hashPassword(`terravion-demo-${acc.id}`),
+  isDemoAccount: true,
+  created_at: '2026-01-10T09:00:00Z'
+}));
 
 export const initialLocations: LocationData[] = [
   {
@@ -735,22 +744,26 @@ export const initialPredictions: RiskPrediction[] = [
     location_name: 'Tawang Pass & Gompa Ridge',
     district: 'Tawang',
     state: 'Arunachal Pradesh',
-    risk_score: 89,
+    risk_score: 86,
     risk_category: 'Critical Risk',
-    probability: 93,
+    hazard_score: 88,
+    exposure_score: 76,
+    model_version: 'terravion-heuristic-v2.0',
+    data_reliability: 'HIGH',
+    missing_inputs: [],
     rainfall_intensity: 34.5,
     cumulative_rainfall_24h: 142.5,
     soil_moisture: 91,
     slope_angle: 42,
     elevation: 3048,
     contributing_factors: [
-      'Rainfall intensity exceeds 30mm/hr cloudburst benchmark',
-      'Pore-water pressure past shear strength failure threshold',
-      'Steep slope of 42° in seismically active Zone V corridor',
-      'Pre-existing joint fracturing from historical seismic shifts'
+      'Elevated 24h cumulative rainfall (142.5 mm)',
+      'High short-term rainfall rate (34.5 mm/hr)',
+      'High soil saturation (91%) increasing pore pressure',
+      'Steep slope geometry (42°)'
     ],
-    recommended_action: 'Sound Red Alert sirens, order immediate evacuation of hillside hamlets, halt civilian traffic on NH-13.',
-    time_window: 'Next 3-6 Hours',
+    recommended_action: 'Research Priority Critical: Recommend immediate geotechnical field verification and officer review before issuing any public advisory.',
+    time_window: 'Immediate Field Verification Window',
     created_at: '2026-09-18T07:00:00Z'
   },
   {
@@ -761,19 +774,23 @@ export const initialPredictions: RiskPrediction[] = [
     state: 'Meghalaya',
     risk_score: 84,
     risk_category: 'Critical Risk',
-    probability: 88,
+    hazard_score: 86,
+    exposure_score: 78,
+    model_version: 'terravion-heuristic-v2.0',
+    data_reliability: 'HIGH',
+    missing_inputs: [],
     rainfall_intensity: 38.0,
     cumulative_rainfall_24h: 195.0,
     soil_moisture: 88,
     slope_angle: 38,
     elevation: 1484,
     contributing_factors: [
-      'Cumulative 24-hr precipitation of 195mm',
-      'Karst subsurface void water saturation',
-      'Toe erosion along gorge stream channels'
+      'Elevated 24h cumulative rainfall (195 mm)',
+      'High soil saturation (88%) increasing pore pressure',
+      'Recurring historical slip corridor (27 recorded events)'
     ],
-    recommended_action: 'Notify East Khasi Hills DC, cordon off cliff edge viewpoints, deploy SDRF scouts.',
-    time_window: 'Next 6-12 Hours',
+    recommended_action: 'Research Priority Critical: Recommend immediate geotechnical field verification and officer review.',
+    time_window: 'Immediate Field Verification Window',
     created_at: '2026-09-18T06:30:00Z'
   },
   {
@@ -782,21 +799,25 @@ export const initialPredictions: RiskPrediction[] = [
     location_name: 'Gangtok 9th Mile Hill Cut',
     district: 'Gangtok',
     state: 'Sikkim',
-    risk_score: 72,
+    risk_score: 71,
     risk_category: 'High Risk',
-    probability: 76,
+    hazard_score: 70,
+    exposure_score: 74,
+    model_version: 'terravion-heuristic-v2.0',
+    data_reliability: 'HIGH',
+    missing_inputs: [],
     rainfall_intensity: 18.2,
     cumulative_rainfall_24h: 98.4,
     soil_moisture: 79,
     slope_angle: 36,
     elevation: 1650,
     contributing_factors: [
-      'Overburden soil saturated by prolonged drizzle',
-      'High traffic load on fragile hill cutting slope',
-      'Subsurface drainage blockages'
+      'High soil saturation (79%) increasing pore pressure',
+      'Steep slope geometry (36°)',
+      'Recurring historical slip corridor (34 recorded events)'
     ],
-    recommended_action: 'Limit NH-10 traffic to single file convoy, inspect culverts, station excavators at Mile 9.',
-    time_window: 'Next 12-24 Hours',
+    recommended_action: 'Research Priority High: Increase monitoring cadence and inspect slope drainage.',
+    time_window: '12–24h Elevated Vigilance Window',
     created_at: '2026-09-18T05:00:00Z'
   }
 ];

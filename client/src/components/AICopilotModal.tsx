@@ -1,63 +1,98 @@
 import React, { useState, useRef, useEffect } from 'react';
-import {
-  Sparkles,
-  Send,
-  X,
-  Bot,
-  User,
-  ShieldAlert,
-  Compass,
-  RefreshCw,
-  Key,
-  CheckCircle2,
-  ExternalLink
-} from 'lucide-react';
+import { Sparkles, Send, X, Bot, User, RefreshCw, Mic, Volume2, VolumeX, Info } from 'lucide-react';
 import { geminiService } from '../services/geminiService';
 
 interface Message {
   id: string;
   sender: 'user' | 'assistant';
   text: string;
+  meta?: string;
   timestamp: string;
 }
 
 interface AICopilotModalProps {
   isOpen: boolean;
   onClose: () => void;
-  currentLocationContext?: string;
-  currentRiskScore?: number;
+  selectedState?: string;
 }
 
 export const AICopilotModal: React.FC<AICopilotModalProps> = ({
   isOpen,
   onClose,
-  currentLocationContext,
-  currentRiskScore
+  selectedState = 'All States'
 }) => {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 'welcome',
       sender: 'assistant',
-      text: `Greetings Officer. I am **NER-WATCH AI Copilot**, powered by Google Gemini 2.5 Flash. I provide real-time geotechnical threat evaluation, evacuation route calculations, and NDMA tactical advice across all 8 North Eastern states.\n\nHow can I assist your disaster management operations today?`,
+      text: `Hello. I am **TERRAVION AI Copilot**. I answer questions strictly from the active dashboard datasets (monitored sectors, Open-Meteo weather feeds, virtual sensor nodes, and incident reports).\n\nI cannot invent readings or publish official alerts. What would you like to inspect?`,
+      meta: 'Grounded Telemetry Assistant',
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
   const [inputQuery, setInputQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [ttsEnabled, setTtsEnabled] = useState(false);
+  const [isListening, setIsListening] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isLoading]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
+
+  const speak = (text: string) => {
+    if (!ttsEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text.replace(/[*#_`]/g, ''));
+    utter.rate = 1.0;
+    window.speechSynthesis.speak(utter);
+  };
+
+  const handleVoiceInput = () => {
+    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setMessages(prev => [
+        ...prev,
+        {
+          id: `sys-${Date.now()}`,
+          sender: 'assistant',
+          text: 'Voice recognition is not supported in this browser.',
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        }
+      ]);
+      return;
+    }
+    const recognition = new SpeechRec();
+    recognition.lang = 'en-IN';
+    recognition.interimResults = false;
+    setIsListening(true);
+    recognition.onresult = (event: any) => {
+      const transcript = event.results?.[0]?.[0]?.transcript || '';
+      if (transcript) setInputQuery(transcript);
+      setIsListening(false);
+    };
+    recognition.onerror = () => setIsListening(false);
+    recognition.onend = () => setIsListening(false);
+    recognition.start();
+  };
 
   const handleSend = async (queryToSend?: string) => {
     const q = (queryToSend || inputQuery).trim();
     if (!q || isLoading) return;
 
     const userMsg: Message = {
-      id: String(Date.now()),
+      id: `u-${Date.now()}`,
       sender: 'user',
       text: q,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -68,26 +103,23 @@ export const AICopilotModal: React.FC<AICopilotModalProps> = ({
     setIsLoading(true);
 
     try {
-      const response = await geminiService.askDisasterCopilot(q, {
-        location: currentLocationContext,
-        riskScore: currentRiskScore
-      });
-
+      const reply = await geminiService.askDisasterCopilot(q, { selectedState });
       const assistantMsg: Message = {
-        id: String(Date.now() + 1),
+        id: `a-${Date.now() + 1}`,
         sender: 'assistant',
-        text: response,
+        text: reply.answer,
+        meta: `${reply.modelUsed} · Sources: ${reply.groundedSources.join(', ')}`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
-
       setMessages(prev => [...prev, assistantMsg]);
-    } catch {
+      speak(reply.answer);
+    } catch (err: any) {
       setMessages(prev => [
         ...prev,
         {
-          id: String(Date.now() + 1),
+          id: `err-${Date.now()}`,
           sender: 'assistant',
-          text: 'Telemetry communication error with Gemini intelligence gateway. Utilizing pre-loaded emergency protocol guidelines: Evacuate low-lying scarp cuts and stand by on frequency 1070.',
+          text: `Unable to query Copilot backend: ${err?.message || 'Service unavailable'}. Please verify backend connectivity.`,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         }
       ]);
@@ -97,82 +129,111 @@ export const AICopilotModal: React.FC<AICopilotModalProps> = ({
   };
 
   const quickPrompts = [
-    '🚨 Evacuation advice for Tawang NH-13 block',
-    '🌧️ Analyze Cherrapunji 24h rainfall & pore pressure',
-    '🛡️ Recommend NDRF battalion deployment priority',
-    '📑 Draft NDMA CAP Emergency Alert for East Khasi Hills'
+    'Why is Tawang showing elevated landslide susceptibility?',
+    'Which monitored districts have the highest rainfall?',
+    'Summarize unresolved incident reports.',
+    'Check virtual sensor anomalies and offline nodes.'
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-end sm:justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-[#0B192C] border border-cyan-500/40 w-full sm:max-w-2xl h-[90vh] sm:h-[680px] rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-100">
-        
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-end sm:justify-center p-0 sm:p-4 bg-[#14243A]/40 backdrop-blur-xs animate-fadeIn"
+      role="dialog"
+      aria-modal="true"
+      aria-label="TERRAVION AI Copilot"
+    >
+      <div className="bg-white border border-[#DCE5EF] w-full sm:max-w-2xl h-[90vh] sm:h-[660px] rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#14243A]">
         {/* Header */}
-        <div className="px-5 py-3.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+        <div className="px-5 py-3.5 bg-[#F5F8FC] border-b border-[#DCE5EF] flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
-              <Sparkles className="w-5 h-5 text-white animate-pulse" />
+            <div className="w-9 h-9 rounded-xl bg-[#2563EB] flex items-center justify-center text-white shadow-xs">
+              <Sparkles className="w-4 h-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-white tracking-wide">NER-WATCH AI Copilot</h3>
-                <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-                  Gemini 2.5 Flash
+                <h3 className="text-sm font-bold text-[#14243A]">TERRAVION AI Copilot</h3>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#ECFEFF] text-[#0E7490] border border-[#A5F3FC]">
+                  Context-Grounded
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">Natural Language Disaster Intelligence & Emergency Response</p>
+              <p className="text-[11px] text-[#64748B]">
+                Scope: {selectedState} · Read-only analytical assistant
+              </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5">
             <button
+              type="button"
+              onClick={() => {
+                if (ttsEnabled) window.speechSynthesis?.cancel();
+                setTtsEnabled(!ttsEnabled);
+              }}
+              className={`p-2 rounded-lg border text-xs ${
+                ttsEnabled ? 'bg-[#EFF6FF] border-[#BFDBFE] text-[#2563EB]' : 'bg-white border-[#DCE5EF] text-[#64748B]'
+              }`}
+              title={ttsEnabled ? 'Disable Read Aloud' : 'Enable Read Aloud'}
+              aria-label="Toggle text-to-speech"
+            >
+              {ttsEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
               onClick={() => setMessages([messages[0]])}
-              className="p-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-amber-400 transition-colors border border-slate-700"
-              title="Reset Chat"
+              className="p-2 rounded-lg bg-white hover:bg-[#EEF4FA] text-[#64748B] hover:text-[#14243A] border border-[#DCE5EF]"
+              title="Reset Conversation"
+              aria-label="Reset Conversation"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
             <button
+              type="button"
               onClick={onClose}
-              className="p-2 rounded-lg bg-slate-800/80 hover:bg-red-500/20 text-slate-300 hover:text-red-400 transition-colors border border-slate-700"
+              className="p-2 rounded-lg bg-white hover:bg-[#FEF2F2] text-[#64748B] hover:text-[#DC2626] border border-[#DCE5EF]"
+              aria-label="Close Copilot"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Chat Message Stream */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        {/* Guardrail strip */}
+        <div className="px-4 py-1.5 bg-[#EEF4FA] border-b border-[#DCE5EF] text-[10px] text-[#64748B] flex items-center gap-1.5">
+          <Info className="w-3.5 h-3.5 text-[#089DAD] shrink-0" />
+          <span>Answers strictly from authorized application data. Cannot publish alerts or dispatch emergency units.</span>
+        </div>
+
+        {/* Chat Stream */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#F5F8FC]">
           {messages.map(msg => (
-            <div
-              key={msg.id}
-              className={`flex gap-3 ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
-            >
+            <div key={msg.id} className={`flex gap-3 ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
               {msg.sender === 'assistant' && (
-                <div className="w-7 h-7 rounded-lg bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <Bot className="w-4 h-4 text-cyan-400" />
+                <div className="w-7 h-7 rounded-lg bg-[#ECFEFF] border border-[#A5F3FC] flex items-center justify-center shrink-0 mt-0.5">
+                  <Bot className="w-4 h-4 text-[#089DAD]" />
                 </div>
               )}
 
               <div
-                className={`max-w-[85%] rounded-2xl px-4 py-3 text-xs sm:text-[13px] leading-relaxed ${
+                className={`max-w-[85%] rounded-2xl px-4 py-3 text-xs sm:text-[13px] leading-relaxed shadow-2xs ${
                   msg.sender === 'user'
-                    ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white rounded-br-none shadow-md shadow-cyan-900/30'
-                    : 'bg-slate-900/90 border border-slate-800 text-slate-200 rounded-bl-none shadow-md'
+                    ? 'bg-[#2563EB] text-white rounded-br-none'
+                    : 'bg-white border border-[#DCE5EF] text-[#14243A] rounded-bl-none'
                 }`}
               >
-                <div className="whitespace-pre-line">
-                  {msg.text}
-                </div>
-                <div className="mt-1.5 text-[10px] opacity-60 text-right">
-                  {msg.timestamp}
+                <div className="whitespace-pre-line">{msg.text}</div>
+                <div
+                  className={`mt-1.5 text-[10px] flex items-center justify-between gap-2 ${
+                    msg.sender === 'user' ? 'text-blue-100' : 'text-[#64748B]'
+                  }`}
+                >
+                  {msg.meta && <span className="truncate">{msg.meta}</span>}
+                  <span className="font-mono-num shrink-0">{msg.timestamp}</span>
                 </div>
               </div>
 
               {msg.sender === 'user' && (
-                <div className="w-7 h-7 rounded-lg bg-blue-600/30 border border-blue-500/40 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <User className="w-4 h-4 text-blue-300" />
+                <div className="w-7 h-7 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-center shrink-0 mt-0.5">
+                  <User className="w-4 h-4 text-[#2563EB]" />
                 </div>
               )}
             </div>
@@ -180,35 +241,47 @@ export const AICopilotModal: React.FC<AICopilotModalProps> = ({
 
           {isLoading && (
             <div className="flex gap-3 justify-start items-center">
-              <div className="w-7 h-7 rounded-lg bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center">
-                <Bot className="w-4 h-4 text-cyan-400 animate-spin" />
+              <div className="w-7 h-7 rounded-lg bg-[#ECFEFF] border border-[#A5F3FC] flex items-center justify-center">
+                <Bot className="w-4 h-4 text-[#089DAD] animate-pulse" />
               </div>
-              <div className="bg-slate-900/90 border border-slate-800 rounded-2xl rounded-bl-none px-4 py-3 text-xs text-cyan-300 flex items-center gap-2">
-                <Sparkles className="w-3.5 h-3.5 animate-pulse text-cyan-400" />
-                <span>Gemini 2.5 Flash analyzing geotechnical spatial data...</span>
+              <div className="bg-white border border-[#DCE5EF] rounded-2xl rounded-bl-none px-4 py-2.5 text-xs text-[#64748B]">
+                Querying authorized telemetry snapshot...
               </div>
             </div>
           )}
-
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Quick Suggestion Chips */}
-        <div className="px-4 py-2 bg-slate-950/60 border-t border-slate-800 flex items-center gap-2 overflow-x-auto scrollbar-none">
+        {/* Quick Prompts */}
+        <div className="px-4 py-2 bg-white border-t border-[#DCE5EF] flex items-center gap-2 overflow-x-auto">
           {quickPrompts.map((p, idx) => (
             <button
               key={idx}
+              type="button"
               onClick={() => handleSend(p)}
               disabled={isLoading}
-              className="text-[11px] whitespace-nowrap bg-slate-800/90 hover:bg-cyan-500/20 hover:text-cyan-300 hover:border-cyan-500/40 border border-slate-700 px-3 py-1.5 rounded-full text-slate-300 transition-all flex-shrink-0"
+              className="text-[11px] whitespace-nowrap bg-[#F5F8FC] hover:bg-[#EFF6FF] hover:text-[#2563EB] hover:border-[#BFDBFE] border border-[#DCE5EF] px-3 py-1.5 rounded-full text-[#475569] transition-colors shrink-0"
             >
               {p}
             </button>
           ))}
         </div>
 
-        {/* Query Input Bar */}
-        <div className="p-3 bg-slate-900/90 border-t border-slate-800 flex items-center gap-2">
+        {/* Input Bar */}
+        <div className="p-3 bg-white border-t border-[#DCE5EF] flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleVoiceInput}
+            className={`p-2.5 rounded-xl border transition-colors ${
+              isListening
+                ? 'bg-[#FEF2F2] border-[#FECACA] text-[#DC2626]'
+                : 'bg-[#F5F8FC] border-[#DCE5EF] text-[#64748B] hover:text-[#14243A]'
+            }`}
+            title="Voice Input"
+            aria-label="Voice Input"
+          >
+            <Mic className="w-4 h-4" />
+          </button>
           <input
             type="text"
             value={inputQuery}
@@ -216,18 +289,19 @@ export const AICopilotModal: React.FC<AICopilotModalProps> = ({
             onKeyDown={e => {
               if (e.key === 'Enter') handleSend();
             }}
-            placeholder="Ask anything (e.g. 'evacuation route Tawang to Tezpur', 'Sikkim sensor status')..."
-            className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500"
+            placeholder="Ask about monitored districts, rainfall, sensors, or unresolved incidents..."
+            className="flex-1 bg-[#F5F8FC] border border-[#DCE5EF] rounded-xl px-4 py-2.5 text-xs text-[#14243A] placeholder-[#64748B] focus:outline-none focus:border-[#2563EB]"
           />
           <button
+            type="button"
             onClick={() => handleSend()}
             disabled={!inputQuery.trim() || isLoading}
-            className="p-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 disabled:opacity-40 text-white shadow-md shadow-cyan-500/20 transition-all"
+            className="p-2.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 disabled:opacity-40 text-white transition-colors"
+            aria-label="Send query"
           >
             <Send className="w-4 h-4" />
           </button>
         </div>
-
       </div>
     </div>
   );

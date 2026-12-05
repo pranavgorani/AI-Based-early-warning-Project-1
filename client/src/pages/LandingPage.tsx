@@ -1,5 +1,6 @@
-import React from 'react';
-import { useLanguage } from '../context/LanguageContext';
+import React, { Suspense, lazy, useState, useMemo } from 'react';
+import { useTheme } from '../context/ThemeContext';
+import { TerravionLogo } from '../components/TerravionLogo';
 import {
   Shield,
   MapPin,
@@ -11,17 +12,22 @@ import {
   Activity,
   Compass,
   ArrowRight,
-  CheckCircle2,
-  FileText,
   Users,
   WifiOff,
   Globe,
-  Sparkles
+  Sliders,
+  Box,
+  CheckCircle2,
+  BookOpen,
+  Info
 } from 'lucide-react';
+
+const TerrainHero3D = lazy(() => import('../components/TerrainHero3D'));
 
 interface LandingPageProps {
   onLaunchDashboard: () => void;
   onExploreMap: () => void;
+  onRunSimulation: () => void;
   onLoginClick: () => void;
   onReportIncident: () => void;
 }
@@ -29,354 +35,256 @@ interface LandingPageProps {
 export const LandingPage: React.FC<LandingPageProps> = ({
   onLaunchDashboard,
   onExploreMap,
+  onRunSimulation,
   onLoginClick,
   onReportIncident
 }) => {
-  const { t } = useLanguage();
+  const { reducedMotion } = useTheme();
+
+  // Interactive Research Demo mini-widget on landing page
+  const [demoRain, setDemoRain] = useState(110);
+  const [demoMoisture, setDemoMoisture] = useState(78);
+  const [demoSlope, setDemoSlope] = useState(36);
+
+  const demoScore = useMemo(() => {
+    const r = Math.min(100, (demoRain / 200) * 100);
+    const m = Math.min(100, demoMoisture);
+    const s = Math.min(100, (demoSlope / 48) * 100);
+    return Math.round(r * 0.38 + m * 0.34 + s * 0.28);
+  }, [demoRain, demoMoisture, demoSlope]);
+
+  const demoTier =
+    demoScore >= 76 ? 'Critical' : demoScore >= 51 ? 'High' : demoScore >= 26 ? 'Moderate' : 'Low';
+  const demoColor =
+    demoScore >= 76
+      ? 'text-[#DC2626] bg-[#FEF2F2] border-[#FECACA]'
+      : demoScore >= 51
+      ? 'text-[#EA580C] bg-[#FFF7ED] border-[#FED7AA]'
+      : demoScore >= 26
+      ? 'text-[#B45309] bg-[#FFFBEB] border-[#FDE68A]'
+      : 'text-[#16A34A] bg-[#F0FDF4] border-[#BBF7D0]';
+
+  const nerStates = [
+    'Arunachal Pradesh',
+    'Assam',
+    'Manipur',
+    'Meghalaya',
+    'Mizoram',
+    'Nagaland',
+    'Sikkim',
+    'Tripura'
+  ];
 
   return (
-    <div className="min-h-screen bg-[#071324] text-slate-100 selection:bg-cyan-500 selection:text-white">
-      {/* Top Government Strip */}
-      <div className="bg-[#0B192C] border-b border-slate-800 px-6 py-2 flex items-center justify-between text-xs text-slate-400">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5 font-semibold text-slate-300">
-            <span className="w-2 h-2 rounded-full bg-orange-500"></span>
-            <span>भारत सरकार | Government of India</span>
-          </div>
-          <span className="hidden md:inline text-slate-600">|</span>
-          <span className="hidden md:inline text-cyan-400 font-medium">
-            Ministry of Development of North Eastern Region (MDoNER)
-          </span>
+    <div className="min-h-screen bg-[#F5F8FC] text-[#14243A] overflow-x-hidden">
+      {/* Top Research Prototype Notice & Header */}
+      <div className="bg-[#EEF4FA] border-b border-[#DCE5EF] px-4 sm:px-6 py-1.5 text-[11px] text-[#64748B] flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-[#089DAD]" />
+          <span className="font-semibold text-[#14243A]">Independent Research Prototype</span>
+          <span className="hidden sm:inline">· Landslide Susceptibility & Geospatial Intelligence (North Eastern Region)</span>
         </div>
-        <div className="flex items-center gap-4 text-[11px]">
-          <span className="hidden sm:inline">Smart India Hackathon Edition</span>
-          <button
-            onClick={onLoginClick}
-            className="text-cyan-400 hover:text-cyan-300 font-bold hover:underline"
-          >
-            Official Portal Login →
+        <div className="flex items-center gap-4">
+          <a href="#methodology" className="hover:text-[#2563EB] font-medium">
+            Methodology & Limitations
+          </a>
+          <button type="button" onClick={onLoginClick} className="text-[#2563EB] font-semibold hover:underline">
+            Sign In / Sandbox →
           </button>
         </div>
       </div>
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden py-16 lg:py-24 px-6 max-w-7xl mx-auto">
-        {/* Ambient Glows */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute top-1/3 right-10 w-[400px] h-[400px] bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+      {/* Main Top Navigation */}
+      <nav className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-[#DCE5EF]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+          <TerravionLogo size={38} subtitle="Predict Earlier. Protect Better." />
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center relative z-10">
-          {/* Left Column: Text & CTAs */}
-          <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-semibold tracking-wide shadow-inner">
-              <Sparkles className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
-              <span>AI-POWERED DISASTER INTELLIGENCE PLATFORM</span>
+          <div className="hidden lg:flex items-center gap-6 text-xs font-semibold text-[#475569]">
+            <a href="#capabilities" className="hover:text-[#2563EB]">Capabilities</a>
+            <a href="#digital-twin" className="hover:text-[#2563EB]">3D Digital Twin</a>
+            <a href="#workflow" className="hover:text-[#2563EB]">AI Workflow</a>
+            <a href="#demo" className="hover:text-[#2563EB]">Interactive Demo</a>
+            <a href="#methodology" className="hover:text-[#2563EB]">Data Sources</a>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onReportIncident}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#DCE5EF] bg-white hover:bg-[#EEF4FA] text-xs font-semibold text-[#14243A]"
+            >
+              <AlertTriangle className="w-3.5 h-3.5 text-[#EA580C]" />
+              <span>Report Hazard</span>
+            </button>
+            <button
+              type="button"
+              onClick={onLaunchDashboard}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors"
+            >
+              <span>Launch Command Center</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      {/* Hero Section */}
+      <section className="relative overflow-hidden py-12 lg:py-20 px-4 sm:px-6 max-w-7xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          {/* Left Copy */}
+          <div className="lg:col-span-6 space-y-6">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#2563EB] text-xs font-semibold">
+              <Compass className="w-3.5 h-3.5 text-[#089DAD]" />
+              <span>GEOSPATIAL AI &amp; DISASTER INTELLIGENCE PLATFORM</span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight font-['Outfit']">
-              AI-Powered Early Warning & <br className="hidden sm:block" />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-400 to-indigo-300">
-                Landslide Risk Monitoring
-              </span>
-            </h1>
+            <div className="space-y-3">
+              <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-bold tracking-tight text-[#14243A] leading-[1.08]">
+                TERRAVION AI
+              </h1>
+              <p className="text-xl sm:text-2xl font-semibold text-[#2563EB] font-['Space_Grotesk']">
+                Predict Earlier. Protect Better.
+              </p>
+            </div>
 
-            <p className="text-xl sm:text-2xl font-medium text-slate-300 tracking-wide font-['Outfit']">
-              "Predict. Monitor. Warn. Protect."
+            <p className="text-sm sm:text-base text-[#475569] leading-relaxed max-w-xl">
+              &ldquo;Intelligent terrain monitoring, predictive risk analysis and geospatial awareness for a more resilient world.&rdquo;
             </p>
 
-            <p className="text-sm sm:text-base text-slate-400 leading-relaxed max-w-2xl mx-auto lg:mx-0">
-              An intelligent disaster management platform designed to monitor landslide-prone zones across
-              India's North Eastern Region using AI, satellite data, weather intelligence, GIS mapping,
-              and real-time field reporting.
+            <p className="text-xs text-[#64748B] leading-relaxed max-w-xl">
+              Built as an independent geospatial research prototype focused on landslide susceptibility across the 8 states of India&apos;s North Eastern Region—uniting live Open-Meteo precipitation, virtual geotechnical telemetry, 2D/3D terrain visualization, and transparent heuristic risk scoring.
             </p>
 
-            {/* Action Buttons */}
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-4">
+            <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
+                type="button"
                 onClick={onLaunchDashboard}
-                className="flex items-center gap-2.5 px-6 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-extrabold text-sm shadow-xl shadow-cyan-500/25 transition-all transform hover:-translate-y-0.5"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-semibold text-sm shadow-sm transition-colors"
               >
-                <span>Launch Command Dashboard</span>
+                <span>Launch Command Center</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
               <button
+                type="button"
                 onClick={onExploreMap}
-                className="flex items-center gap-2 px-6 py-3.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700 hover:border-slate-600 font-bold text-sm transition-all"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-[#EEF4FA] text-[#14243A] border border-[#DCE5EF] font-semibold text-sm transition-colors"
               >
-                <Compass className="w-4 h-4 text-cyan-400" />
-                <span>Explore Risk Zones</span>
+                <Compass className="w-4 h-4 text-[#089DAD]" />
+                <span>Explore Risk Map</span>
               </button>
 
               <button
-                onClick={onReportIncident}
-                className="flex items-center gap-2 px-5 py-3.5 rounded-xl bg-red-600/20 hover:bg-red-600/30 text-red-300 border border-red-500/40 font-bold text-sm transition-all"
+                type="button"
+                onClick={onRunSimulation}
+                className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-[#ECFEFF] hover:bg-[#CFFAFE] text-[#0E7490] border border-[#A5F3FC] font-semibold text-sm transition-colors"
               >
-                <AlertTriangle className="w-4 h-4 text-red-400" />
-                <span>Report Incident</span>
+                <Sliders className="w-4 h-4" />
+                <span>Run Interactive Simulation</span>
               </button>
             </div>
           </div>
 
-          {/* Right Column: Hero Visual Graphic */}
-          <div className="lg:col-span-5 relative">
-            <div className="relative rounded-2xl overflow-hidden glass-panel-glow p-4 border border-cyan-500/30 shadow-2xl bg-gradient-to-b from-slate-900/90 to-[#071324]">
-              {/* Simulated GIS Radar Map Visual */}
-              <div className="relative h-80 rounded-xl overflow-hidden bg-slate-950 flex items-center justify-center border border-slate-800">
-                {/* Radar Grid Circles */}
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="w-64 h-64 rounded-full border border-cyan-500/20"></div>
-                  <div className="w-48 h-48 rounded-full border border-cyan-500/25 absolute"></div>
-                  <div className="w-32 h-32 rounded-full border border-cyan-500/30 absolute"></div>
-                  <div className="w-16 h-16 rounded-full border border-cyan-500/40 absolute"></div>
-                  {/* Radar Sweep Animation */}
-                  <div className="absolute inset-0 origin-center animate-radar-sweep pointer-events-none bg-gradient-to-tr from-cyan-500/15 via-transparent to-transparent"></div>
+          {/* Right 3D Interactive Mountain Terrain Hero */}
+          <div className="lg:col-span-6">
+            <Suspense
+              fallback={
+                <div className="w-full h-[380px] sm:h-[440px] rounded-2xl border border-[#DCE5EF] bg-[#EEF4FA] flex items-center justify-center text-xs text-[#64748B]">
+                  Initializing interactive 3D terrain visualization...
                 </div>
-
-                {/* Simulated NER Map Pin Points */}
-                <div className="absolute top-12 left-16 flex items-center gap-1">
-                  <span className="w-3 h-3 rounded-full bg-red-500 animate-ping absolute"></span>
-                  <span className="w-3 h-3 rounded-full bg-red-500 relative"></span>
-                  <span className="text-[9px] font-bold text-red-300 bg-slate-900/80 px-1 rounded border border-red-500/30">
-                    Tawang (89)
-                  </span>
-                </div>
-
-                <div className="absolute top-36 left-28 flex items-center gap-1">
-                  <span className="w-3 h-3 rounded-full bg-red-500 animate-pulse"></span>
-                  <span className="text-[9px] font-bold text-red-300 bg-slate-900/80 px-1 rounded border border-red-500/30">
-                    Sohra (84)
-                  </span>
-                </div>
-
-                <div className="absolute top-20 right-20 flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
-                  <span className="text-[9px] font-bold text-orange-300 bg-slate-900/80 px-1 rounded border border-orange-500/30">
-                    Gangtok (72)
-                  </span>
-                </div>
-
-                <div className="absolute bottom-16 right-28 flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                  <span className="text-[9px] font-bold text-amber-300 bg-slate-900/80 px-1 rounded border border-amber-500/30">
-                    Kohima (48)
-                  </span>
-                </div>
-
-                <div className="absolute bottom-8 left-36 flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
-                  <span className="text-[9px] font-bold text-orange-300 bg-slate-900/80 px-1 rounded border border-orange-500/30">
-                    Aizawl (68)
-                  </span>
-                </div>
-
-                {/* Center Badge */}
-                <div className="relative z-10 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-cyan-500/50 backdrop-blur-md shadow-lg text-center">
-                  <p className="text-[10px] font-bold text-cyan-400 uppercase tracking-widest">LIVE SATELLITE FEED</p>
-                  <p className="text-xs font-extrabold text-white">NORTH EAST INDIA REGION</p>
-                </div>
-              </div>
-
-              {/* Floating Stat Card 1 */}
-              <div className="absolute -bottom-4 -left-4 p-3 rounded-xl bg-slate-900/95 border border-red-500/40 shadow-2xl backdrop-blur-md flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-red-500/20 text-red-400 border border-red-500/30">
-                  <AlertTriangle className="w-4 h-4 animate-pulse" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase">Critical Threat Detected</p>
-                  <p className="text-xs font-extrabold text-white">NH-13 Sela Corridor (91% Prob)</p>
-                </div>
-              </div>
-
-              {/* Floating Stat Card 2 */}
-              <div className="absolute -top-3 -right-3 p-3 rounded-xl bg-slate-900/95 border border-cyan-500/40 shadow-2xl backdrop-blur-md flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
-                  <Activity className="w-4 h-4" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase">Telemetry Active</p>
-                  <p className="text-xs font-extrabold text-cyan-300">1,248 IoT Sensors Online</p>
-                </div>
-              </div>
-            </div>
+              }
+            >
+              <TerrainHero3D reducedMotion={reducedMotion} />
+            </Suspense>
           </div>
         </div>
       </section>
 
-      {/* Key National Statistics Section */}
-      <section className="border-y border-slate-800 bg-[#08172c] py-12 px-6">
-        <div className="max-w-7xl mx-auto">
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-6 text-center">
-            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800">
-              <p className="text-3xl sm:text-4xl font-extrabold text-cyan-400 font-['Outfit']">8</p>
-              <p className="text-xs text-slate-400 font-medium uppercase tracking-wider mt-1">
-                NE States Covered
-              </p>
-            </div>
-
-            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800">
-              <p className="text-3xl sm:text-4xl font-extrabold text-white font-['Outfit']">2,450+</p>
-              <p className="text-xs text-slate-400 font-medium uppercase tracking-wider mt-1">
-                Monitored Risk Zones
-              </p>
-            </div>
-
-            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800">
-              <p className="text-3xl sm:text-4xl font-extrabold text-emerald-400 font-['Outfit']">92%</p>
-              <p className="text-xs text-slate-400 font-medium uppercase tracking-wider mt-1">
-                AI Accuracy Rate
-              </p>
-            </div>
-
-            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800">
-              <p className="text-3xl sm:text-4xl font-extrabold text-amber-400 font-['Outfit']">24/7</p>
-              <p className="text-xs text-slate-400 font-medium uppercase tracking-wider mt-1">
-                Real-Time Monitoring
-              </p>
-            </div>
-
-            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 col-span-2 md:col-span-1">
-              <p className="text-3xl sm:text-4xl font-extrabold text-purple-400 font-['Outfit']">1,200+</p>
-              <p className="text-xs text-slate-400 font-medium uppercase tracking-wider mt-1">
-                Historical Records
-              </p>
-            </div>
+      {/* Regional Scope & Honest Research Summary Strip */}
+      <section className="border-y border-[#DCE5EF] bg-white py-8 px-4 sm:px-6">
+        <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="p-4 rounded-xl bg-[#F5F8FC] border border-[#DCE5EF]">
+            <p className="text-2xl font-bold font-mono-num text-[#2563EB]">8 States</p>
+            <p className="text-xs text-[#64748B] mt-1">North Eastern Region geographic scope</p>
+          </div>
+          <div className="p-4 rounded-xl bg-[#F5F8FC] border border-[#DCE5EF]">
+            <p className="text-2xl font-bold font-mono-num text-[#089DAD]">9 Layers</p>
+            <p className="text-xs text-[#64748B] mt-1">2D Leaflet GIS + 3D Digital Twin view</p>
+          </div>
+          <div className="p-4 rounded-xl bg-[#F5F8FC] border border-[#DCE5EF]">
+            <p className="text-2xl font-bold font-mono-num text-[#14243A]">Open-Meteo</p>
+            <p className="text-xs text-[#64748B] mt-1">Live meteorological adapter + caching</p>
+          </div>
+          <div className="p-4 rounded-xl bg-[#F5F8FC] border border-[#DCE5EF]">
+            <p className="text-2xl font-bold font-mono-num text-[#16A34A]">v2.0 Heuristic</p>
+            <p className="text-xs text-[#64748B] mt-1">Auditable hazard &amp; exposure scoring</p>
           </div>
         </div>
       </section>
 
-      {/* How It Works: 4-Step Process */}
-      <section className="py-20 px-6 max-w-7xl mx-auto">
-        <div className="text-center max-w-3xl mx-auto mb-16">
-          <p className="text-xs font-bold uppercase tracking-widest text-cyan-400 mb-2">OPERATIONAL WORKFLOW</p>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-white font-['Outfit']">
-            How The Early Warning System Operates
+      {/* Platform Capabilities */}
+      <section id="capabilities" className="py-16 px-4 sm:px-6 max-w-7xl mx-auto space-y-10">
+        <div className="max-w-2xl space-y-2">
+          <p className="text-xs font-bold uppercase tracking-widest text-[#089DAD]">Platform Capabilities</p>
+          <h2 className="text-2xl sm:text-3xl font-bold text-[#14243A]">
+            Integrated Geospatial &amp; Geotechnical Research Suite
           </h2>
-          <p className="text-sm text-slate-400 mt-3">
-            From sensor telemetry to rapid emergency mobilization in 4 seamless stages
+          <p className="text-sm text-[#64748B]">
+            Designed for terrain analysis, situational awareness, and multi-channel research workflows across steep mountain corridors.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 relative">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[
-            {
-              step: '01',
-              title: 'Data Collection',
-              desc: 'Continuous real-time ingestion from IMD Doppler radar, IoT piezometers, inclinometers, GSI geological surveys, and GPS-verified citizen reports.',
-              icon: Radio,
-              color: 'text-blue-400 border-blue-500/30 bg-blue-500/10'
-            },
-            {
-              step: '02',
-              title: 'AI Risk Analysis',
-              desc: 'Multi-factor weighted risk modeling fusing rainfall intensity (30%), soil moisture (20%), slope angle (20%), and historical hazard recurrence (15%).',
-              icon: Cpu,
-              color: 'text-cyan-400 border-cyan-500/30 bg-cyan-500/10'
-            },
-            {
-              step: '03',
-              title: 'Early Warning Generation',
-              desc: 'Autonomous alert generation when threshold limits are breached, transmitting localized warnings via SMS, Mobile Push, WhatsApp, and emergency sirens.',
-              icon: AlertTriangle,
-              color: 'text-amber-400 border-amber-500/30 bg-amber-500/10'
-            },
-            {
-              step: '04',
-              title: 'Emergency Response',
-              desc: 'Automated priority queues dispatch NDRF/SDRF rescue teams, guide traffic diversions along mountain highways, and activate designated relief camps.',
-              icon: Shield,
-              color: 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10'
-            },
-          ].map((item, idx) => {
+            { title: '3D Digital Twin & 2D GIS', desc: 'Interactive Three.js terrain relief paired with 9-layer Leaflet spatial overlays and elevation exaggeration.', icon: Box },
+            { title: 'Transparent Heuristic Engine', desc: 'Deterministic factor weighting separating physical hazard triggers from population and road exposure.', icon: Cpu },
+            { title: 'Explainable Factor Breakdown', desc: 'Inspect individual rainfall, soil moisture, slope, and historical contributions plus missing-input flags.', icon: Layers },
+            { title: 'Open-Meteo Live Weather', desc: 'Normalized current conditions, 24h hourly curves, and 7-day precipitation outlooks with cache timestamps.', icon: CloudRain },
+            { title: 'Virtual Sensor Laboratory', desc: 'Battery health, anomaly thresholds, and reading history inspection with explicit virtual-lab labelling.', icon: Activity },
+            { title: 'Grounded AI Copilot', desc: 'Context-aware assistant anchored strictly to active dashboard telemetry without inventing readings.', icon: Compass },
+            { title: 'Field & Citizen Reporting', desc: 'GPS-assisted reporting with duplicate checks, image validation, and mandatory human verification queue.', icon: Users },
+            { title: 'Offline IndexedDB Queue', desc: 'Store-and-forward report resilience for intermittent hill-corridor connectivity with retry tracking.', icon: WifiOff }
+          ].map((item, i) => {
             const Icon = item.icon;
             return (
-              <div
-                key={idx}
-                className="glass-panel rounded-2xl p-6 border border-slate-800 hover:border-cyan-500/40 transition-all duration-300 relative group"
-              >
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-3xl font-black text-slate-700 group-hover:text-cyan-400 transition-colors font-mono">
-                    {item.step}
-                  </span>
-                  <div className={`p-3 rounded-xl border ${item.color}`}>
-                    <Icon className="w-5 h-5" />
-                  </div>
+              <div key={i} className="tv-card rounded-xl p-5 space-y-2.5">
+                <div className="w-9 h-9 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[#2563EB] flex items-center justify-center">
+                  <Icon className="w-4 h-4" />
                 </div>
-                <h3 className="text-base font-bold text-white mb-2">{item.title}</h3>
-                <p className="text-xs text-slate-400 leading-relaxed">{item.desc}</p>
+                <h3 className="text-sm font-bold text-[#14243A]">{item.title}</h3>
+                <p className="text-xs text-[#64748B] leading-relaxed">{item.desc}</p>
               </div>
             );
           })}
         </div>
       </section>
 
-      {/* Key Features Grid */}
-      <section className="py-20 px-6 bg-[#081528] border-t border-slate-800">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <p className="text-xs font-bold uppercase tracking-widest text-cyan-400 mb-2">CUTTING-EDGE CAPABILITIES</p>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-white font-['Outfit']">
-              Complete Disaster Management Ecosystem
+      {/* AI Prediction Workflow & Explainable Risk + Emergency Coordination */}
+      <section id="workflow" className="py-16 px-4 sm:px-6 bg-white border-y border-[#DCE5EF]">
+        <div className="max-w-7xl mx-auto space-y-10">
+          <div className="max-w-2xl space-y-2">
+            <p className="text-xs font-bold uppercase tracking-widest text-[#2563EB]">AI Prediction Workflow</p>
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#14243A]">
+              From Observation to Officer-Reviewed Coordination
             </h2>
-            <p className="text-sm text-slate-400 mt-3">
-              Built specifically for the fragile geology, steep terrain, and monsoon conditions of North East India
-            </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
             {[
-              {
-                title: 'AI Landslide Prediction',
-                desc: 'Explainable AI scoring system evaluating slope stability, rainfall saturation, and geological pore-water pressure.',
-                icon: Cpu
-              },
-              {
-                title: 'Real-Time GIS Mapping',
-                desc: 'High-resolution interactive GIS mapping with color-coded risk heat zones across all 8 North Eastern states.',
-                icon: MapPin
-              },
-              {
-                title: 'Rainfall Monitoring',
-                desc: '24-hour predictive precipitation curves, cloudburst detection, and IMD Doppler radar integration architecture.',
-                icon: CloudRain
-              },
-              {
-                title: 'Soil Moisture Intelligence',
-                desc: 'Direct telemetry ingestion from field piezometers and moisture probes warning before critical soil liquefaction.',
-                icon: Activity
-              },
-              {
-                title: 'Citizen Reporting',
-                desc: 'Mobile-first crowd-sourced hazard reporting with automatic GPS geotagging, photo upload, and instant unique Incident IDs.',
-                icon: Users
-              },
-              {
-                title: 'Multi-Channel Alerts',
-                desc: 'Simulated dispatch across SMS broadcast, push notifications, WhatsApp alerts, and automated community sirens.',
-                icon: Radio
-              },
-              {
-                title: 'Offline Field Operations',
-                desc: 'PWA-enabled offline caching and local draft queues designed for remote hill areas with patchy connectivity.',
-                icon: WifiOff
-              },
-              {
-                title: 'Multilingual Support',
-                desc: 'Emergency bulletins localized in English, Hindi, Assamese, Bengali, Khasi, Mizo, Manipuri, and Nepali.',
-                icon: Globe
-              }
-            ].map((feature, idx) => {
-              const Icon = feature.icon;
+              { step: '01', title: 'Weather & Sensor Ingestion', desc: 'Normalize Open-Meteo rainfall feeds, virtual sensor telemetry, and elevation parameters.', icon: Radio },
+              { step: '02', title: 'Heuristic Risk Scoring', desc: 'Compute transparent Hazard (80%) and Exposure (20%) indices with data reliability checks.', icon: Cpu },
+              { step: '03', title: 'Explainable Attribution', desc: 'Surface exact weighted point contributions, defaulted parameters, and model limitations.', icon: BookOpen },
+              { step: '04', title: 'Human-Gated Advisories', desc: 'Route drafts through officer approval, audit trails, and simulation-safe coordination workflows.', icon: Shield }
+            ].map(w => {
+              const Icon = w.icon;
               return (
-                <div
-                  key={idx}
-                  className="p-5 rounded-xl bg-slate-900/80 border border-slate-800 hover:border-slate-700 transition-all hover:-translate-y-1"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 flex items-center justify-center mb-4">
-                    <Icon className="w-5 h-5" />
+                <div key={w.step} className="p-5 rounded-xl bg-[#F5F8FC] border border-[#DCE5EF] space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono-num text-lg font-bold text-[#2563EB]">{w.step}</span>
+                    <Icon className="w-4 h-4 text-[#089DAD]" />
                   </div>
-                  <h4 className="text-sm font-bold text-white mb-2">{feature.title}</h4>
-                  <p className="text-xs text-slate-400 leading-relaxed">{feature.desc}</p>
+                  <h3 className="text-sm font-bold text-[#14243A]">{w.title}</h3>
+                  <p className="text-xs text-[#64748B] leading-relaxed">{w.desc}</p>
                 </div>
               );
             })}
@@ -384,28 +292,160 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="border-t border-slate-800 bg-[#06101E] py-12 px-6 text-slate-400 text-xs">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
-          <div className="space-y-1">
-            <div className="flex items-center justify-center md:justify-start gap-2 text-white font-bold text-sm">
-              <Shield className="w-4 h-4 text-cyan-400" />
-              <span>NER-WATCH AI System</span>
-            </div>
-            <p className="text-[11px] text-slate-500">
-              Developed for the Ministry of Development of North Eastern Region (MDoNER), Government of India.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-6 text-[11px]">
-            <button onClick={onLaunchDashboard} className="hover:text-cyan-400 transition-colors">Command Center</button>
-            <button onClick={onExploreMap} className="hover:text-cyan-400 transition-colors">GIS Risk Map</button>
-            <button onClick={onLoginClick} className="hover:text-cyan-400 transition-colors">Role Login</button>
-          </div>
-
-          <p className="text-[11px] text-slate-600 font-mono">
-            Smart India Hackathon 2026 Prototype
+      {/* 3D Digital Twin & NER Coverage */}
+      <section id="digital-twin" className="py-16 px-4 sm:px-6 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div className="lg:col-span-6 space-y-4">
+          <p className="text-xs font-bold uppercase tracking-widest text-[#089DAD]">North Eastern Region Coverage</p>
+          <h2 className="text-2xl sm:text-3xl font-bold text-[#14243A]">
+            Focused on High-Relief Monsoon Corridors
+          </h2>
+          <p className="text-sm text-[#475569] leading-relaxed">
+            Steep Himalayan and Patkai hill slopes combined with intense orographic rainfall make North East India uniquely sensitive to translational slides, debris flows, and highway disruptions.
           </p>
+          <div className="flex flex-wrap gap-2 pt-1">
+            {nerStates.map(st => (
+              <span
+                key={st}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#DCE5EF] text-xs font-medium text-[#14243A]"
+              >
+                <MapPin className="w-3 h-3 text-[#2563EB]" />
+                {st}
+              </span>
+            ))}
+          </div>
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={onExploreMap}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#14243A] hover:bg-slate-800 text-white text-xs font-semibold"
+            >
+              <Box className="w-4 h-4 text-[#089DAD]" />
+              <span>Open 3D Digital Twin &amp; 2D GIS</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Interactive Research Demo Widget */}
+        <div id="demo" className="lg:col-span-6 tv-card rounded-2xl p-6 space-y-4">
+          <div className="flex items-center justify-between border-b border-[#EEF4FA] pb-3">
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#089DAD]">
+                Interactive Research Demo
+              </span>
+              <h3 className="text-base font-bold text-[#14243A]">Quick What-If Susceptibility Preview</h3>
+            </div>
+            <span className={`px-2.5 py-1 rounded-full text-xs font-bold border ${demoColor}`}>
+              {demoTier} ({demoScore}/100)
+            </span>
+          </div>
+
+          <div className="space-y-3 text-xs">
+            <div>
+              <div className="flex justify-between font-medium mb-1">
+                <span>24h Cumulative Rainfall</span>
+                <span className="font-mono-num font-bold text-[#2563EB]">{demoRain} mm</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={250}
+                value={demoRain}
+                onChange={e => setDemoRain(Number(e.target.value))}
+                aria-label="Demo 24h cumulative rainfall"
+                className="w-full accent-[#2563EB]"
+              />
+            </div>
+
+            <div>
+              <div className="flex justify-between font-medium mb-1">
+                <span>Soil Moisture Saturation</span>
+                <span className="font-mono-num font-bold text-[#089DAD]">{demoMoisture}%</span>
+              </div>
+              <input
+                type="range"
+                min={10}
+                max={100}
+                value={demoMoisture}
+                onChange={e => setDemoMoisture(Number(e.target.value))}
+                aria-label="Demo soil moisture saturation"
+                className="w-full accent-[#089DAD]"
+              />
+            </div>
+
+            <div>
+              <div className="flex justify-between font-medium mb-1">
+                <span>Slope Angle</span>
+                <span className="font-mono-num font-bold text-[#EA580C]">{demoSlope}°</span>
+              </div>
+              <input
+                type="range"
+                min={5}
+                max={60}
+                value={demoSlope}
+                onChange={e => setDemoSlope(Number(e.target.value))}
+                aria-label="Demo slope angle"
+                className="w-full accent-[#EA580C]"
+              />
+            </div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-[#EEF4FA] border border-[#DCE5EF] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#475569]">
+            <span>Illustrative simulation only — not an official warning.</span>
+            <button
+              type="button"
+              onClick={onRunSimulation}
+              className="font-semibold text-[#2563EB] hover:underline"
+            >
+              Open Full 10-Factor Simulation Lab →
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Scientific Methodology, Data Sources & Limitations */}
+      <section id="methodology" className="py-16 px-4 sm:px-6 bg-white border-t border-[#DCE5EF]">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="p-6 rounded-2xl bg-[#F5F8FC] border border-[#DCE5EF] space-y-3">
+            <h3 className="text-base font-bold text-[#14243A] flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#2563EB]" />
+              Scientific Methodology &amp; Data Sources
+            </h3>
+            <ul className="space-y-2 text-xs text-[#475569] leading-relaxed">
+              <li><strong>Meteorology (Live):</strong> Real-time Open-Meteo grid forecasts and 7-day precipitation outlooks with TTL caching and stale-data warnings.</li>
+              <li><strong>Risk Model (Experimental Heuristic):</strong> Transparent weighted scoring (`terravion-heuristic-v2.0`) separating physical Hazard (80%) and Exposure (20%).</li>
+              <li><strong>Geospatial Layers (Demo / Open):</strong> OpenStreetMap, OpenTopoMap, Esri Imagery, and illustrative NER monitoring coordinates.</li>
+              <li><strong>Sensor &amp; Satellite Modules (Virtual Lab / Demo):</strong> Explicitly labelled demonstration datasets when physical IoT hardware or Copernicus feeds are unconfigured.</li>
+            </ul>
+          </div>
+
+          <div className="p-6 rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] space-y-3">
+            <h3 className="text-base font-bold text-[#92400E] flex items-center gap-2">
+              <Info className="w-4 h-4 text-[#D97706]" />
+              Research Scope &amp; Safety Limitations
+            </h3>
+            <ul className="space-y-2 text-xs text-[#78350F] leading-relaxed">
+              <li>• TERRAVION AI is an independent personal research and engineering prototype—not an officially certified or government-deployed early warning authority.</li>
+              <li>• The heuristic risk score is not a trained ML classifier and does not predict exact landslide occurrence times or calibrated failure probabilities.</li>
+              <li>• Alert dissemination, SMS/WhatsApp/siren controls, and road detours run in simulation mode unless authorized external providers are configured.</li>
+              <li>• Multilingual emergency phrasing and AI image triage flags always require human expert verification before operational use.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="border-t border-[#DCE5EF] bg-[#EEF4FA] py-8 px-4 sm:px-6 text-xs text-[#64748B]">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <TerravionLogo size={30} subtitle="Independent Research Prototype" />
+          </div>
+          <div className="flex flex-wrap items-center gap-5 font-medium">
+            <button type="button" onClick={onLaunchDashboard} className="hover:text-[#2563EB]">Command Center</button>
+            <button type="button" onClick={onExploreMap} className="hover:text-[#2563EB]">3D &amp; 2D Risk Map</button>
+            <button type="button" onClick={onRunSimulation} className="hover:text-[#2563EB]">Simulation Lab</button>
+            <button type="button" onClick={onLoginClick} className="hover:text-[#2563EB]">Sign In</button>
+          </div>
+          <p className="font-mono-num text-[11px]">TERRAVION AI v2.0</p>
         </div>
       </footer>
     </div>

@@ -1,21 +1,18 @@
 import React, { useState } from 'react';
-import { Incident, IncidentStatus, IncidentSeverity } from '../types';
-import { api } from '../services/api';
-import { RiskBadge } from '../components/RiskBadge';
+import { Incident, IncidentStatus } from '../types';
 import {
-  ListTodo,
-  Search,
-  Filter,
-  UserCheck,
-  ChevronDown,
-  ExternalLink,
+  FileText,
   CheckCircle2,
   Clock,
-  Eye,
-  X,
-  Send,
+  Truck,
+  MapPin,
+  Search,
+  AlertTriangle,
+  Users,
+  XCircle,
   ShieldAlert
 } from 'lucide-react';
+import { api } from '../services/api';
 
 interface IncidentManagementPageProps {
   incidents: Incident[];
@@ -23,375 +20,335 @@ interface IncidentManagementPageProps {
   onOpenEmergencyResponse?: () => void;
 }
 
+const STATUS_BADGE: Record<IncidentStatus, string> = {
+  'Pending Verification': 'bg-amber-50 text-amber-700 border-amber-200',
+  Verified: 'bg-blue-50 text-blue-700 border-blue-200',
+  'Under Investigation': 'bg-cyan-50 text-cyan-800 border-cyan-200',
+  'Response Initiated': 'bg-orange-50 text-orange-700 border-orange-200',
+  Resolved: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  Rejected: 'bg-slate-100 text-slate-600 border-slate-300'
+};
+
 export const IncidentManagementPage: React.FC<IncidentManagementPageProps> = ({
   incidents,
   onIncidentUpdated,
   onOpenEmergencyResponse
 }) => {
-  const [search, setSearch] = useState('');
-  const [selectedDistrict, setSelectedDistrict] = useState('All');
-  const [selectedSeverity, setSelectedSeverity] = useState('All');
-  const [selectedStatus, setSelectedStatus] = useState('All');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [selectedIncident, setSelectedIncident] = useState<Incident | null>(incidents[0] || null);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
 
-  // Modals
-  const [viewingIncident, setViewingIncident] = useState<Incident | null>(null);
-  const [assigningIncident, setAssigningIncident] = useState<Incident | null>(null);
-  const [newOfficer, setNewOfficer] = useState('');
-
-  const officers = [
-    'Dr. Rajesh Sarma (MDoNER Commissioner)',
-    'Pema Khandu Dorjee (DDMO Tawang)',
-    'Temsula Jamir (Senior Geologist GSI)',
-    'Col. Arvind Negi (BRO Project Swastik)',
-    'Inspector T. Norbu (District Police)',
-    'Meghalaya SDMA Quick Response Desk'
-  ];
-
-  const filtered = incidents.filter(i => {
-    const matchesSearch =
-      !search ||
-      i.id.toLowerCase().includes(search.toLowerCase()) ||
-      i.title.toLowerCase().includes(search.toLowerCase()) ||
-      i.location.toLowerCase().includes(search.toLowerCase());
-    const matchesDistrict = selectedDistrict === 'All' || i.district.toLowerCase() === selectedDistrict.toLowerCase();
-    const matchesSeverity = selectedSeverity === 'All' || i.severity === selectedSeverity;
-    const matchesStatus = selectedStatus === 'All' || i.status === selectedStatus;
-    return matchesSearch && matchesDistrict && matchesSeverity && matchesStatus;
+  const filtered = incidents.filter(inc => {
+    const matchSearch =
+      inc.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      inc.location.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      inc.district.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      inc.id.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchStatus = statusFilter === 'All' || inc.status === statusFilter;
+    return matchSearch && matchStatus;
   });
 
-  const handleUpdateStatus = async (inc: Incident, newStatus: IncidentStatus) => {
+  const handleStatusChange = async (id: string, newStatus: IncidentStatus) => {
+    setUpdatingId(id);
+    setUpdateError(null);
     try {
-      const updated = await api.updateIncident(inc.id, { status: newStatus });
+      const updated = await api.updateIncident(id, { status: newStatus });
       onIncidentUpdated(updated);
-      if (viewingIncident?.id === inc.id) {
-        setViewingIncident(updated);
-      }
-    } catch (err) {
-      console.error(err);
+      if (selectedIncident?.id === id) setSelectedIncident(updated);
+    } catch (err: any) {
+      setUpdateError(
+        err?.message ||
+          'Sign in as an authorized Field Official, Disaster Officer, District Admin, or Super Admin to update workflow status.'
+      );
+    } finally {
+      setUpdatingId(null);
     }
   };
-
-  const handleAssignOfficer = async () => {
-    if (!assigningIncident || !newOfficer) return;
-    try {
-      const updated = await api.updateIncident(assigningIncident.id, {
-        assigned_officer: newOfficer,
-        status: assigningIncident.status === 'Pending Verification' ? 'Verified' : assigningIncident.status
-      });
-      onIncidentUpdated(updated);
-      setAssigningIncident(null);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const uniqueDistricts = Array.from(new Set(incidents.map(i => i.district)));
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+    <div className="p-4 sm:p-6 space-y-6 bg-[#F5F8FC] min-h-full">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-xl sm:text-2xl font-black text-white tracking-wide font-['Outfit']">
-              Incident Management & Verification Dashboard
-            </h2>
-            <span className="text-[10px] font-black px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">
-              OFFICIAL WORKFLOW
+          <h1 className="text-2xl font-bold text-[#14243A] font-display flex items-center gap-2.5">
+            <span className="p-2 rounded-xl bg-white border border-[#DCE5EF] text-[#2563EB] shadow-sm">
+              <FileText className="w-5 h-5" />
             </span>
-          </div>
-          <p className="text-xs text-slate-400 mt-1">
-            Track, verify, assign officers, and initiate rapid NDRF / SDRF response teams across North East India
+            Incident Triage &amp; Verification Queue
+          </h1>
+          <p className="text-sm text-[#64748B] mt-1">
+            Review field reports, inspect heuristic triage flags, detect potential duplicates, and update workflow state.
           </p>
         </div>
 
-        {onOpenEmergencyResponse && (
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search ID, location, district..."
+              value={searchTerm}
+              onChange={e => setSearchTerm(e.target.value)}
+              className="bg-white border border-[#DCE5EF] rounded-xl py-2 pl-9 pr-3 text-xs text-[#14243A] placeholder-[#64748B] focus:outline-none focus:border-[#2563EB] w-60 shadow-sm"
+            />
+          </div>
+        </div>
+      </div>
+
+      {updateError && (
+        <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 text-xs text-red-700 flex items-center gap-2">
+          <ShieldAlert className="w-4 h-4 text-red-600 shrink-0" />
+          <span>{updateError}</span>
+        </div>
+      )}
+
+      {/* Status Filter Tabs */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        {['All', 'Pending Verification', 'Verified', 'Under Investigation', 'Response Initiated', 'Resolved', 'Rejected'].map(status => (
           <button
-            onClick={onOpenEmergencyResponse}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs shadow-lg shadow-red-600/30 transition-all self-start md:self-auto"
+            key={status}
+            onClick={() => setStatusFilter(status)}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all border ${
+              statusFilter === status
+                ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-sm'
+                : 'bg-white text-[#64748B] hover:text-[#14243A] border-[#DCE5EF]'
+            }`}
           >
-            <ShieldAlert className="w-3.5 h-3.5" />
-            <span>Emergency Priority Queue</span>
+            {status}
           </button>
-        )}
+        ))}
       </div>
 
-      {/* Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-900 border border-slate-800 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          {/* District Filter */}
-          <select
-            value={selectedDistrict}
-            onChange={e => setSelectedDistrict(e.target.value)}
-            className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-white font-medium focus:outline-none"
-          >
-            <option value="All">All Districts</option>
-            {uniqueDistricts.map(d => (
-              <option key={d} value={d}>{d}</option>
-            ))}
-          </select>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left Incident List */}
+        <div className="lg:col-span-5 space-y-3">
+          {filtered.map(inc => (
+            <div
+              key={inc.id}
+              onClick={() => setSelectedIncident(inc)}
+              className={`p-4 rounded-2xl border cursor-pointer transition-all shadow-sm ${
+                selectedIncident?.id === inc.id
+                  ? 'bg-white border-[#2563EB] ring-2 ring-[#2563EB]/15'
+                  : 'bg-white border-[#DCE5EF] hover:border-[#2563EB]/50'
+              }`}
+            >
+              <div className="flex justify-between items-start gap-2">
+                <span className="text-[11px] font-mono text-[#2563EB] font-bold">{inc.id}</span>
+                <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${STATUS_BADGE[inc.status] || STATUS_BADGE['Pending Verification']}`}>
+                  {inc.status}
+                </span>
+              </div>
 
-          {/* Severity Filter */}
-          <select
-            value={selectedSeverity}
-            onChange={e => setSelectedSeverity(e.target.value)}
-            className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-white font-medium focus:outline-none"
-          >
-            <option value="All">All Severities</option>
-            <option value="Critical">Critical</option>
-            <option value="High">High</option>
-            <option value="Moderate">Moderate</option>
-            <option value="Low">Low</option>
-          </select>
+              <h3 className="font-semibold text-[#14243A] text-sm mt-1.5 line-clamp-1">{inc.title}</h3>
+              <p className="text-xs text-[#64748B] flex items-center gap-1 mt-1">
+                <MapPin className="w-3.5 h-3.5 text-[#089DAD] shrink-0" />
+                {inc.location} ({inc.district}, {inc.state})
+              </p>
 
-          {/* Status Filter */}
-          <select
-            value={selectedStatus}
-            onChange={e => setSelectedStatus(e.target.value)}
-            className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-white font-medium focus:outline-none"
-          >
-            <option value="All">All Statuses</option>
-            <option value="Pending Verification">Pending Verification</option>
-            <option value="Verified">Verified</option>
-            <option value="Under Investigation">Under Investigation</option>
-            <option value="Response Initiated">Response Initiated</option>
-            <option value="Resolved">Resolved</option>
-          </select>
+              <div className="flex items-center justify-between text-[11px] text-[#64748B] mt-3 pt-2.5 border-t border-[#DCE5EF]">
+                <span
+                  className={`font-semibold ${
+                    inc.severity === 'Critical'
+                      ? 'text-red-600'
+                      : inc.severity === 'High'
+                      ? 'text-orange-600'
+                      : inc.severity === 'Moderate'
+                      ? 'text-amber-600'
+                      : 'text-emerald-600'
+                  }`}
+                >
+                  Severity: {inc.severity}
+                </span>
+                <span className="font-mono">{new Date(inc.created_at).toLocaleDateString()}</span>
+              </div>
+            </div>
+          ))}
+
+          {filtered.length === 0 && (
+            <div className="bg-white border border-[#DCE5EF] rounded-2xl p-8 text-center text-sm text-[#64748B]">
+              No incident records match this filter criteria.
+            </div>
+          )}
         </div>
 
-        {/* Search */}
-        <div className="relative">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Search ID, title, road..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            className="pl-8 pr-3 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 w-52"
-          />
-        </div>
-      </div>
-
-      {/* Incidents Table */}
-      <div className="glass-panel rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-300">
-            <thead className="bg-slate-900/90 text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-800 font-semibold">
-              <tr>
-                <th className="py-3 px-4">Incident ID</th>
-                <th className="py-3 px-4">Title & Hazard Type</th>
-                <th className="py-3 px-4">Location / District</th>
-                <th className="py-3 px-4">Severity</th>
-                <th className="py-3 px-4">Reported By</th>
-                <th className="py-3 px-4">Workflow Status</th>
-                <th className="py-3 px-4">Assigned Officer</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800">
-              {filtered.map(inc => (
-                <tr key={inc.id} className="hover:bg-slate-800/40 transition-colors">
-                  <td className="py-3.5 px-4 font-mono font-bold text-cyan-400">
-                    {inc.id}
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <p className="font-bold text-white line-clamp-1">{inc.title}</p>
-                    <span className="text-[10px] text-amber-400 font-medium">{inc.issue_type}</span>
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <p className="text-slate-200 line-clamp-1">{inc.location}</p>
-                    <span className="text-[10px] text-slate-400">{inc.district}, {inc.state}</span>
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <RiskBadge level={inc.severity} size="sm" />
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <p className="text-white font-medium">{inc.reported_by}</p>
-                    <span className="text-[10px] text-slate-400">{inc.reporter_role}</span>
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <select
-                      value={inc.status}
-                      onChange={e => handleUpdateStatus(inc, e.target.value as IncidentStatus)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer focus:outline-none ${
-                        inc.status === 'Resolved'
-                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                          : inc.status === 'Response Initiated'
-                          ? 'bg-red-500/20 text-red-300 border-red-500/40'
-                          : inc.status === 'Verified'
-                          ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
-                          : inc.status === 'Under Investigation'
-                          ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                          : 'bg-slate-800 text-slate-300 border-slate-700'
+        {/* Right Detail View */}
+        <div className="lg:col-span-7">
+          {selectedIncident ? (
+            <div className="bg-white border border-[#DCE5EF] rounded-2xl p-6 space-y-5 shadow-sm">
+              <div className="flex justify-between items-start gap-4 pb-4 border-b border-[#DCE5EF]">
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-mono text-[#2563EB] font-bold">{selectedIncident.id}</span>
+                    <span
+                      className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                        STATUS_BADGE[selectedIncident.status] || STATUS_BADGE['Pending Verification']
                       }`}
                     >
-                      <option value="Pending Verification">Pending Verification</option>
-                      <option value="Verified">Verified</option>
-                      <option value="Under Investigation">Under Investigation</option>
-                      <option value="Response Initiated">Response Initiated</option>
-                      <option value="Resolved">Resolved</option>
-                    </select>
-                  </td>
-                  <td className="py-3.5 px-4">
-                    {inc.assigned_officer && inc.assigned_officer !== 'Unassigned' ? (
-                      <span className="text-slate-300 font-medium truncate block max-w-[140px]">
-                        {inc.assigned_officer}
+                      {selectedIncident.status}
+                    </span>
+                    {selectedIncident.requires_expert_verification && (
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                        Human Review Required
                       </span>
-                    ) : (
-                      <button
-                        onClick={() => {
-                          setAssigningIncident(inc);
-                          setNewOfficer(officers[0]);
-                        }}
-                        className="text-cyan-400 hover:text-cyan-300 font-bold hover:underline"
-                      >
-                        + Assign Desk
-                      </button>
                     )}
-                  </td>
-                  <td className="py-3.5 px-4 text-right">
+                  </div>
+                  <h2 className="text-xl font-bold text-[#14243A] font-display mt-1.5">{selectedIncident.title}</h2>
+                  <p className="text-xs text-[#64748B] mt-1">
+                    Reported by <strong className="text-[#14243A]">{selectedIncident.reported_by}</strong> ({selectedIncident.reporter_role}) ·{' '}
+                    <span className="font-mono">{new Date(selectedIncident.created_at).toLocaleString()}</span>
+                  </p>
+                </div>
+
+                {onOpenEmergencyResponse && (
+                  <button
+                    onClick={onOpenEmergencyResponse}
+                    className="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#2563EB] border border-blue-200 text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0"
+                  >
+                    <Truck className="w-4 h-4" /> Coordination Board
+                  </button>
+                )}
+              </div>
+
+              {selectedIncident.duplicate_warning && (
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-900 flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <strong className="font-semibold">Potential Duplicate Flag:</strong> {selectedIncident.duplicate_warning}
+                  </div>
+                </div>
+              )}
+
+              {/* Evidence Photos if user attached any */}
+              {selectedIncident.images && selectedIncident.images.length > 0 && (
+                <div className="rounded-xl overflow-hidden border border-[#DCE5EF] bg-[#EEF4FA] max-h-56 flex items-center justify-center">
+                  <img
+                    src={selectedIncident.images[0]}
+                    alt={selectedIncident.title}
+                    className="w-full h-full object-cover max-h-56"
+                  />
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <h4 className="text-xs font-semibold text-[#64748B] uppercase tracking-wider">Field Observation Summary</h4>
+                <p className="text-sm text-[#14243A] leading-relaxed bg-[#F5F8FC] border border-[#DCE5EF] p-4 rounded-xl">
+                  {selectedIncident.description}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="bg-[#EEF4FA] border border-[#DCE5EF] p-3 rounded-xl">
+                  <p className="text-[#64748B] text-[10px] uppercase font-semibold">Category</p>
+                  <p className="font-semibold text-[#14243A] mt-0.5">{selectedIncident.issue_type}</p>
+                </div>
+                <div className="bg-[#EEF4FA] border border-[#DCE5EF] p-3 rounded-xl">
+                  <p className="text-[#64748B] text-[10px] uppercase font-semibold">Road Corridor</p>
+                  <p
+                    className={`font-semibold mt-0.5 ${
+                      selectedIncident.road_status === 'Blocked' || selectedIncident.road_status === 'Critical'
+                        ? 'text-red-600'
+                        : 'text-[#14243A]'
+                    }`}
+                  >
+                    {selectedIncident.road_status}
+                  </p>
+                </div>
+                <div className="bg-[#EEF4FA] border border-[#DCE5EF] p-3 rounded-xl">
+                  <p className="text-[#64748B] text-[10px] uppercase font-semibold">Est. Affected</p>
+                  <p className="font-semibold text-[#14243A] font-mono mt-0.5 flex items-center gap-1">
+                    <Users className="w-3.5 h-3.5 text-[#2563EB]" /> {selectedIncident.people_affected}
+                  </p>
+                </div>
+                <div className="bg-[#EEF4FA] border border-[#DCE5EF] p-3 rounded-xl">
+                  <p className="text-[#64748B] text-[10px] uppercase font-semibold">Coordinates</p>
+                  <p className="font-semibold text-[#089DAD] font-mono mt-0.5">
+                    {selectedIncident.latitude.toFixed(3)}, {selectedIncident.longitude.toFixed(3)}
+                  </p>
+                </div>
+              </div>
+
+              {selectedIncident.ai_preliminary_features && selectedIncident.ai_preliminary_features.length > 0 && (
+                <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-3.5 space-y-1.5">
+                  <p className="text-xs font-semibold text-[#2563EB]">Heuristic Text Feature Triage (Unverified Note)</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedIncident.ai_preliminary_features.map((feat, idx) => (
+                      <span
+                        key={idx}
+                        className="text-[11px] bg-white border border-blue-200 text-[#14243A] px-2 py-0.5 rounded-md"
+                      >
+                        {feat}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Action Controls */}
+              <div className="pt-4 border-t border-[#DCE5EF]">
+                <h4 className="text-xs font-semibold text-[#64748B] uppercase tracking-wider mb-3">
+                  Verification &amp; Triage Workflow Controls (Officer / Admin Protected)
+                </h4>
+                <div className="flex flex-wrap gap-2">
+                  {selectedIncident.status !== 'Verified' && (
                     <button
-                      onClick={() => setViewingIncident(inc)}
-                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition-colors"
-                      title="View Details"
+                      onClick={() => handleStatusChange(selectedIncident.id, 'Verified')}
+                      disabled={updatingId === selectedIncident.id}
+                      className="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#2563EB] border border-blue-200 text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
                     >
-                      <Eye className="w-4 h-4" />
+                      <CheckCircle2 className="w-4 h-4" /> Mark Verified
                     </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  )}
+
+                  {selectedIncident.status !== 'Under Investigation' && (
+                    <button
+                      onClick={() => handleStatusChange(selectedIncident.id, 'Under Investigation')}
+                      disabled={updatingId === selectedIncident.id}
+                      className="px-3.5 py-2 rounded-xl bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                    >
+                      <Clock className="w-4 h-4" /> Under Investigation
+                    </button>
+                  )}
+
+                  {selectedIncident.status !== 'Response Initiated' && (
+                    <button
+                      onClick={() => handleStatusChange(selectedIncident.id, 'Response Initiated')}
+                      disabled={updatingId === selectedIncident.id}
+                      className="px-3.5 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                    >
+                      <AlertTriangle className="w-4 h-4" /> Initiate Response
+                    </button>
+                  )}
+
+                  {selectedIncident.status !== 'Resolved' && (
+                    <button
+                      onClick={() => handleStatusChange(selectedIncident.id, 'Resolved')}
+                      disabled={updatingId === selectedIncident.id}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="w-4 h-4" /> Mark Resolved
+                    </button>
+                  )}
+
+                  {selectedIncident.status !== 'Rejected' && (
+                    <button
+                      onClick={() => handleStatusChange(selectedIncident.id, 'Rejected')}
+                      disabled={updatingId === selectedIncident.id}
+                      className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                    >
+                      <XCircle className="w-4 h-4" /> Reject / Duplicate
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="bg-white border border-[#DCE5EF] rounded-2xl p-12 text-center text-sm text-[#64748B]">
+              Select an incident from the queue to inspect details and update workflow state.
+            </div>
+          )}
         </div>
       </div>
-
-      {/* Incident Detail Modal */}
-      {viewingIncident && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fadeIn">
-          <div className="relative w-full max-w-2xl bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-6 space-y-4 text-slate-100 max-h-[85vh] overflow-y-auto">
-            <div className="flex items-start justify-between border-b border-slate-800 pb-3">
-              <div>
-                <span className="font-mono text-xs text-cyan-400 font-bold">{viewingIncident.id}</span>
-                <h3 className="text-lg font-black text-white mt-1">{viewingIncident.title}</h3>
-                <p className="text-xs text-slate-400">{viewingIncident.location} ({viewingIncident.district}, {viewingIncident.state})</p>
-              </div>
-              <button onClick={() => setViewingIncident(null)} className="text-slate-400 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Images */}
-            {viewingIncident.images && viewingIncident.images.length > 0 && (
-              <div className="rounded-xl overflow-hidden border border-slate-800 h-52 bg-slate-950">
-                <img
-                  src={viewingIncident.images[0]}
-                  alt="Incident photographic evidence"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            )}
-
-            {/* Meta Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-xs">
-              <div>
-                <span className="text-slate-400 block text-[10px]">Severity</span>
-                <RiskBadge level={viewingIncident.severity} size="sm" />
-              </div>
-              <div>
-                <span className="text-slate-400 block text-[10px]">Road Status</span>
-                <strong className="text-white">{viewingIncident.road_status}</strong>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-[10px]">People Affected</span>
-                <strong className="text-cyan-300">{viewingIncident.people_affected}</strong>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-[10px]">Reported By</span>
-                <strong className="text-white">{viewingIncident.reported_by}</strong>
-              </div>
-            </div>
-
-            <div>
-              <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
-                Detailed Field Observation
-              </h4>
-              <p className="text-xs text-slate-300 leading-relaxed p-3 rounded-xl bg-slate-950 border border-slate-800">
-                {viewingIncident.description}
-              </p>
-            </div>
-
-            <div className="flex items-center justify-between pt-3 border-t border-slate-800">
-              <span className="text-[11px] text-slate-400">
-                Timestamp: {new Date(viewingIncident.created_at).toLocaleString()}
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => {
-                    setAssigningIncident(viewingIncident);
-                    setNewOfficer(viewingIncident.assigned_officer || officers[0]);
-                  }}
-                  className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-cyan-300"
-                >
-                  Change Officer
-                </button>
-                <button
-                  onClick={() => setViewingIncident(null)}
-                  className="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Assign Officer Modal */}
-      {assigningIncident && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fadeIn">
-          <div className="relative w-full max-w-md bg-slate-900 border border-cyan-500/40 rounded-2xl shadow-2xl p-6 space-y-4 text-slate-100">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div>
-                <h3 className="text-sm font-bold text-white">Assign Incident Handling Desk</h3>
-                <p className="text-[10px] text-cyan-400 font-mono">{assigningIncident.id}</p>
-              </div>
-              <button onClick={() => setAssigningIncident(null)} className="text-slate-400 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <label className="block text-slate-300 font-semibold mb-1">
-                Select Authorized Official / Emergency Team
-              </label>
-              <select
-                value={newOfficer}
-                onChange={e => setNewOfficer(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-medium"
-              >
-                {officers.map(o => (
-                  <option key={o} value={o}>{o}</option>
-                ))}
-              </select>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
-                <button
-                  onClick={() => setAssigningIncident(null)}
-                  className="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleAssignOfficer}
-                  className="px-5 py-2 bg-cyan-500 text-slate-950 font-bold rounded-xl shadow"
-                >
-                  Confirm Assignment
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

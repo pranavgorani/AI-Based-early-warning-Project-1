@@ -1,16 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { UserRole } from '../types';
-import {
-  Shield,
-  Lock,
-  Mail,
-  UserCheck,
-  ArrowRight,
-  Sparkles,
-  ChevronLeft,
-  KeyRound
-} from 'lucide-react';
+import { TerravionLogo } from '../components/TerravionLogo';
+import { Lock, Mail, ArrowRight, ChevronLeft, KeyRound, AlertTriangle, UserPlus, ShieldCheck } from 'lucide-react';
 
 interface LoginPageProps {
   onSuccess: () => void;
@@ -18,195 +9,256 @@ interface LoginPageProps {
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBackToHome }) => {
-  const { login } = useAuth();
-  const [email, setEmail] = useState('admin@nerwatch.gov.in');
-  const [password, setPassword] = useState('admin123');
-  const [role, setRole] = useState<UserRole>('Super Admin');
+  const { login, loginDemoProfile, register } = useAuth();
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [district, setDistrict] = useState('Kamrup');
+  const [stateName, setStateName] = useState('Assam');
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const demoAccounts = [
+  const demoSandboxProfiles = [
     {
-      role: 'Super Admin' as UserRole,
-      email: 'admin@nerwatch.gov.in',
-      pass: 'admin123',
-      label: 'Super Admin (MDoNER HQ)',
-      desc: 'Complete administrative, threshold, and sensor management'
+      id: 'demo-admin',
+      role: 'Super Admin',
+      label: 'Super Admin (Sandbox)',
+      desc: 'Thresholds, diagnostics, alert approvals, user access'
     },
     {
-      role: 'District Administration' as UserRole,
-      email: 'officer@nerwatch.gov.in',
-      pass: 'officer123',
-      label: 'District Officer (DDMO)',
-      desc: 'Regional control room, alert broadcast, evacuation order'
+      id: 'demo-officer',
+      role: 'District Administration',
+      label: 'District Officer (Sandbox)',
+      desc: 'Review incidents, approve advisory drafts, coordinate teams'
     },
     {
-      role: 'Field Official' as UserRole,
-      email: 'field@nerwatch.gov.in',
-      pass: 'field123',
-      label: 'Field Inspector (GSI / PWD)',
-      desc: 'Submit detailed geological logs, road statuses, ground checks'
+      id: 'demo-field',
+      role: 'Field Official',
+      label: 'Field Inspector (Sandbox)',
+      desc: 'Verify reports, update road status & virtual sensors'
     },
     {
-      role: 'Citizen' as UserRole,
-      email: 'citizen@nerwatch.gov.in',
-      pass: 'citizen123',
-      label: 'Local Citizen / Volunteer',
-      desc: 'Report land cracks, view public hazards, receive safety SMS'
-    },
+      id: 'demo-citizen',
+      role: 'Citizen',
+      label: 'Citizen Observer (Sandbox)',
+      desc: 'Submit field hazard reports & explore public risk maps'
+    }
   ];
-
-  const handleSelectDemo = (acc: typeof demoAccounts[0]) => {
-    setEmail(acc.email);
-    setPassword(acc.pass);
-    setRole(acc.role);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
     try {
-      await login(email, password, role);
+      if (mode === 'login') {
+        await login(email, password);
+      } else {
+        await register({ name, email, password, district, state: stateName });
+      }
       onSuccess();
     } catch (err: any) {
-      setError(err.message || 'Login failed. Please check credentials.');
+      setError(err?.message || 'Authentication failed. Please check your credentials.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSandboxLogin = async (profileId: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      await loginDemoProfile(profileId);
+      onSuccess();
+    } catch (err: any) {
+      setError(err?.message || 'Sandbox login failed.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#071324] flex flex-col justify-center items-center px-4 py-12 relative overflow-hidden text-slate-100">
-      {/* Background Ambience */}
-      <div className="absolute top-1/4 left-1/3 w-[500px] h-[500px] bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-1/4 right-1/3 w-[450px] h-[450px] bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
-
-      {/* Back button */}
+    <div className="min-h-screen bg-[#F5F8FC] flex flex-col justify-center items-center px-4 py-12 relative text-[#14243A]">
       <button
+        type="button"
         onClick={onBackToHome}
-        className="absolute top-6 left-6 flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition-colors bg-slate-900/60 border border-slate-800 px-3 py-1.5 rounded-xl"
+        className="absolute top-5 left-5 flex items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-[#14243A] bg-white border border-[#DCE5EF] px-3 py-1.5 rounded-xl shadow-2xs"
       >
         <ChevronLeft className="w-4 h-4" />
-        <span>Back to Portal Home</span>
+        <span>Back to TERRAVION Home</span>
       </button>
 
-      <div className="w-full max-w-md relative z-10 space-y-6">
-        {/* Brand Header */}
-        <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-500 via-blue-600 to-indigo-800 text-white shadow-xl shadow-cyan-500/25 border border-cyan-400/40 mx-auto">
-            <Shield className="w-8 h-8 text-cyan-200" />
-          </div>
-          <h2 className="text-2xl font-extrabold tracking-tight text-white font-['Outfit']">
-            NER Disaster Intelligence
-          </h2>
-          <p className="text-xs text-slate-400">
-            Ministry of Development of North Eastern Region (MDoNER)
+      <div className="w-full max-w-md space-y-6">
+        <div className="flex flex-col items-center text-center space-y-2">
+          <TerravionLogo size={46} subtitle="Predict Earlier. Protect Better." />
+          <p className="text-xs text-[#64748B]">
+            Server-verified session authentication &amp; isolated research sandbox
           </p>
         </div>
 
-        {/* Login Card */}
-        <div className="glass-panel rounded-2xl p-6 border border-slate-700/80 shadow-2xl bg-slate-900/90 backdrop-blur-xl">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {error && (
-              <div className="p-3 rounded-xl bg-red-500/20 border border-red-500/40 text-red-300 text-xs font-medium">
-                {error}
+        <div className="tv-card rounded-2xl p-6 space-y-5">
+          {/* Mode Tabs */}
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#EEF4FA] border border-[#DCE5EF] text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setError(null);
+              }}
+              className={`py-2 rounded-lg transition-colors ${
+                mode === 'login' ? 'bg-white text-[#2563EB] shadow-2xs' : 'text-[#64748B]'
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('register');
+                setError(null);
+              }}
+              className={`py-2 rounded-lg transition-colors ${
+                mode === 'register' ? 'bg-white text-[#2563EB] shadow-2xs' : 'text-[#64748B]'
+              }`}
+            >
+              Register (Citizen)
+            </button>
+          </div>
+
+          {error && (
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs font-medium flex items-start gap-2"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+            {mode === 'register' && (
+              <div>
+                <label className="block font-semibold text-[#14243A] mb-1">Full Name</label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  required
+                  placeholder="Your name"
+                  className="w-full px-3.5 py-2.5 bg-[#F5F8FC] border border-[#DCE5EF] rounded-xl text-[#14243A]"
+                />
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
-                Official Email Address
-              </label>
+              <label className="block font-semibold text-[#14243A] mb-1">Email Address</label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Mail className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="email"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                   required
-                  placeholder="name@nerwatch.gov.in"
-                  className="w-full pl-9 pr-3 py-2.5 bg-slate-950/80 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition-colors"
+                  placeholder="name@example.com"
+                  className="w-full pl-9 pr-3 py-2.5 bg-[#F5F8FC] border border-[#DCE5EF] rounded-xl text-[#14243A] focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
-                Password
-              </label>
+              <label className="block font-semibold text-[#14243A] mb-1">Password</label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Lock className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="password"
                   value={password}
                   onChange={e => setPassword(e.target.value)}
                   required
+                  minLength={mode === 'register' ? 8 : 1}
                   placeholder="••••••••"
-                  className="w-full pl-9 pr-3 py-2.5 bg-slate-950/80 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition-colors"
+                  className="w-full pl-9 pr-3 py-2.5 bg-[#F5F8FC] border border-[#DCE5EF] rounded-xl text-[#14243A] focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
-                Operational Role
-              </label>
-              <div className="relative">
-                <UserCheck className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <select
-                  value={role}
-                  onChange={e => setRole(e.target.value as UserRole)}
-                  className="w-full pl-9 pr-3 py-2.5 bg-slate-950/80 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-cyan-500 transition-colors cursor-pointer"
-                >
-                  <option value="Super Admin">Super Admin (HQ MDoNER)</option>
-                  <option value="District Administration">District Administration (DDMO)</option>
-                  <option value="Disaster Management Officer">Disaster Management Officer</option>
-                  <option value="Field Official">Field Official (GSI / BRO / Police)</option>
-                  <option value="Citizen">Citizen / Community Volunteer</option>
-                </select>
+            {mode === 'register' && (
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-semibold text-[#14243A] mb-1">State</label>
+                  <input
+                    type="text"
+                    value={stateName}
+                    onChange={e => setStateName(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE5EF] rounded-xl text-[#14243A]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#14243A] mb-1">District</label>
+                  <input
+                    type="text"
+                    value={district}
+                    onChange={e => setDistrict(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE5EF] rounded-xl text-[#14243A]"
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-extrabold text-xs shadow-lg shadow-cyan-500/25 transition-all flex items-center justify-center gap-2 mt-2"
+              className="w-full py-2.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 disabled:opacity-50 text-white font-semibold flex items-center justify-center gap-2 transition-colors"
             >
-              <span>{loading ? 'Authenticating...' : 'Sign In to Command Center'}</span>
-              <ArrowRight className="w-4 h-4" />
+              {mode === 'login' ? (
+                <>
+                  <span>{loading ? 'Verifying...' : 'Sign In'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              ) : (
+                <>
+                  <UserPlus className="w-4 h-4" />
+                  <span>{loading ? 'Creating Account...' : 'Create Citizen Account'}</span>
+                </>
+              )}
             </button>
           </form>
 
-          {/* Quick Demo Credentials Switcher */}
-          <div className="mt-6 pt-5 border-t border-slate-800">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-cyan-400 mb-2.5">
-              <KeyRound className="w-3.5 h-3.5" />
-              <span>Smart India Hackathon 1-Click Demo Profiles</span>
+          {/* Isolated Demo Sandbox Accounts */}
+          <div className="pt-4 border-t border-[#DCE5EF] space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-[#14243A] flex items-center gap-1.5">
+                <KeyRound className="w-3.5 h-3.5 text-[#089DAD]" />
+                Isolated Demo Sandbox Profiles
+              </span>
+              <span className="text-[10px] font-mono-num text-[#64748B]">DEMO_MODE</span>
             </div>
 
             <div className="grid grid-cols-1 gap-1.5">
-              {demoAccounts.map(acc => (
+              {demoSandboxProfiles.map(acc => (
                 <button
-                  key={acc.email}
+                  key={acc.id}
                   type="button"
-                  onClick={() => handleSelectDemo(acc)}
-                  className={`w-full text-left p-2 rounded-xl border transition-all text-xs flex items-center justify-between ${
-                    email === acc.email
-                      ? 'bg-cyan-500/20 border-cyan-500 text-cyan-200 shadow-sm'
-                      : 'bg-slate-800/40 border-slate-700/60 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-                  }`}
+                  disabled={loading}
+                  onClick={() => handleSandboxLogin(acc.id)}
+                  className="w-full text-left p-2.5 rounded-xl border border-[#DCE5EF] bg-[#F5F8FC] hover:bg-[#EFF6FF] hover:border-[#93C5FD] transition-colors flex items-center justify-between gap-2"
                 >
                   <div>
-                    <span className="font-bold block text-[11px] text-white">{acc.label}</span>
-                    <span className="text-[10px] text-slate-400 font-mono">{acc.email} ({acc.pass})</span>
+                    <span className="font-bold text-xs text-[#14243A] block">{acc.label}</span>
+                    <span className="text-[10px] text-[#64748B]">{acc.desc}</span>
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 border border-slate-700">
-                    Use
+                  <span className="text-[10px] font-semibold px-2 py-1 rounded-lg bg-white border border-[#DCE5EF] text-[#2563EB] shrink-0">
+                    Enter Sandbox
                   </span>
                 </button>
               ))}
             </div>
+
+            <p className="text-[10px] text-[#64748B] flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#16A34A] shrink-0" />
+              <span>Sandbox accounts use isolated server-signed demo tokens and cannot bypass production auth checks.</span>
+            </p>
           </div>
         </div>
       </div>

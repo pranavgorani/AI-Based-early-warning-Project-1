@@ -1,15 +1,24 @@
-export type UserRole = 'Super Admin' | 'District Administration' | 'Disaster Management Officer' | 'Field Official' | 'Citizen';
+export type UserRole =
+  | 'Super Admin'
+  | 'District Administration'
+  | 'Disaster Management Officer'
+  | 'Field Official'
+  | 'Citizen';
+
+export type DataMode = 'LIVE' | 'DEMO' | 'OFFLINE';
 
 export interface User {
   id: string;
   name: string;
   email: string;
   password?: string;
+  passwordHash?: string;
   role: UserRole;
   district: string;
   state: string;
   designation?: string;
   phone?: string;
+  isDemoAccount?: boolean;
   created_at: string;
 }
 
@@ -32,11 +41,17 @@ export interface LocationData {
   population_at_risk: number;
   historical_incidents: number;
   last_updated: string;
+  data_source?: string;
   why_at_risk?: string[];
   recommended_action?: string;
 }
 
-export type SensorType = 'Soil Moisture Sensor' | 'Rain Gauge' | 'Ground Movement Sensor' | 'Tilt Sensor' | 'Vibration Sensor';
+export type SensorType =
+  | 'Soil Moisture Sensor'
+  | 'Rain Gauge'
+  | 'Ground Movement Sensor'
+  | 'Tilt Sensor'
+  | 'Vibration Sensor';
 
 export interface SensorData {
   id: string;
@@ -53,6 +68,9 @@ export interface SensorData {
   unit: string;
   alert_threshold: number;
   last_updated: string;
+  last_seen_iso?: string;
+  is_virtual_lab?: boolean;
+  history?: Array<{ timestamp: string; value: number }>;
 }
 
 export interface RiskPrediction {
@@ -63,7 +81,11 @@ export interface RiskPrediction {
   state: string;
   risk_score: number;
   risk_category: RiskLevel;
-  probability: number; // %
+  hazard_score?: number;
+  exposure_score?: number;
+  model_version?: string;
+  data_reliability?: 'HIGH' | 'MODERATE' | 'LOW';
+  missing_inputs?: string[];
   rainfall_intensity: number;
   cumulative_rainfall_24h: number;
   soil_moisture: number;
@@ -76,8 +98,20 @@ export interface RiskPrediction {
 }
 
 export type IncidentSeverity = 'Low' | 'Moderate' | 'High' | 'Critical';
-export type IncidentStatus = 'Pending Verification' | 'Verified' | 'Under Investigation' | 'Response Initiated' | 'Resolved';
-export type IssueType = 'Land Cracks' | 'Slope Movement' | 'Landslide' | 'Blocked Road' | 'Flash Flood' | 'Infrastructure Damage';
+export type IncidentStatus =
+  | 'Pending Verification'
+  | 'Verified'
+  | 'Under Investigation'
+  | 'Response Initiated'
+  | 'Resolved'
+  | 'Rejected';
+export type IssueType =
+  | 'Land Cracks'
+  | 'Slope Movement'
+  | 'Landslide'
+  | 'Blocked Road'
+  | 'Flash Flood'
+  | 'Infrastructure Damage';
 
 export interface Incident {
   id: string;
@@ -95,13 +129,23 @@ export interface Incident {
   reporter_role: string;
   status: IncidentStatus;
   assigned_officer?: string;
-  road_status: 'Open' | 'Partially Blocked' | 'Blocked' | 'Critical';
+  road_status: 'Open' | 'Partially Blocked' | 'Blocked' | 'Critical' | 'Unknown';
   people_affected: number;
+  ai_preliminary_features?: string[];
+  requires_expert_verification?: boolean;
+  duplicate_warning?: string;
   created_at: string;
 }
 
 export type AlertSeverity = 'Information' | 'Advisory' | 'Warning' | 'Emergency';
-export type AlertType = 'Landslide Risk Alert' | 'Heavy Rainfall Warning' | 'Road Blockage Alert' | 'Sensor Failure' | 'Evacuation Advisory';
+export type AlertType =
+  | 'Landslide Risk Alert'
+  | 'Heavy Rainfall Warning'
+  | 'Road Blockage Alert'
+  | 'Sensor Failure'
+  | 'Evacuation Advisory';
+
+export type AlertWorkflowStatus = 'Draft' | 'Pending Review' | 'Approved' | 'Rejected' | 'Active' | 'Acknowledged' | 'Resolved';
 
 export interface Alert {
   id: string;
@@ -114,8 +158,13 @@ export interface Alert {
   state: string;
   target_users: string;
   channels: ('SMS' | 'Mobile Push' | 'Email' | 'WhatsApp' | 'Local Siren')[];
-  status: 'Active' | 'Acknowledged' | 'Resolved';
+  status: AlertWorkflowStatus;
   recommended_action: string;
+  is_simulation?: boolean;
+  reviewed_by?: string;
+  reviewed_at?: string;
+  expires_at?: string;
+  audit_log?: Array<{ action: string; actor: string; timestamp: string; notes?: string }>;
   created_at: string;
 }
 
@@ -127,12 +176,13 @@ export interface Road {
   state: string;
   start_point: string;
   end_point: string;
-  status: 'Open' | 'Partially Blocked' | 'Blocked' | 'Critical';
+  status: 'Open' | 'Partially Blocked' | 'Blocked' | 'Critical' | 'Unknown';
   risk_level: RiskLevel;
   blockage_cause?: string;
   estimated_clearance_time?: string;
   alternate_route?: string;
   last_inspection: string;
+  data_verified?: boolean;
 }
 
 export interface EmergencyTeam {
@@ -158,9 +208,9 @@ export interface LandslideIncident {
   date: string;
   severity: 'Low' | 'Moderate' | 'High' | 'Critical';
   cause: string;
-  rainfall: number; // mm in 24h
+  rainfall: number;
   damage: string;
-  source: 'GSI Landslide Inventory' | 'NDMA Historical Archive' | 'State SEOC Record' | 'Citizen Verified';
+  source: 'GSI Landslide Inventory' | 'NDMA Historical Archive' | 'State SEOC Record' | 'Research Sample';
   verified: boolean;
   images: string[];
   createdAt: string;
