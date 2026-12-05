@@ -1,175 +1,118 @@
 import React from 'react';
 import {
-  Network,
-  Cpu,
-  Database,
-  Radio,
-  Map,
-  Shield,
-  ArrowDown,
   Layers,
   Server,
-  CloudRain,
-  Activity,
-  Users,
-  Code2
+  Cpu,
+  ShieldCheck,
+  Database,
+  Globe,
+  Radio,
+  WifiOff,
+  Compass
 } from 'lucide-react';
 
 export const SystemArchitecturePage: React.FC = () => {
-  const tiers = [
-    {
-      tier: 'TIER 1: MULTI-MODAL DATA INGESTION',
-      title: 'Heterogeneous Telemetry Sources',
-      desc: 'Real-time wireless streams from IMD Doppler Radars, GSI Geological maps, IoT borehole piezometers, tiltmeters, satellite multispectral soil moisture (ISRO Bhuvan), and GPS-stamped citizen reports.',
-      icon: Radio,
-      items: ['IMD Weather APIs (Doppler)', 'Satellite Imagery & NDVI', 'IoT Telemetry Sensors', 'GSI Historical Landslide Inventory', 'Citizen Crowd Hazard Reports'],
-      color: 'border-blue-500/30 bg-blue-500/5 text-blue-400'
-    },
-    {
-      tier: 'TIER 2: PIPELINE & NORMALIZATION LAYER',
-      title: 'Geospatial Data Processing Engine',
-      desc: 'High-throughput stream processing validating sensor telemetry, noise reduction, DEM (Digital Elevation Model) terrain slope calculations, and spatial polygon geo-fencing.',
-      icon: Server,
-      items: ['Real-Time Stream Processing', 'DEM Slope Vectorization', 'Outlier Filtering & Quality Control', 'Pore Pressure Conversion'],
-      color: 'border-cyan-500/30 bg-cyan-500/5 text-cyan-400'
-    },
-    {
-      tier: 'TIER 3: AI/ML PREDICTION & RISK SCORING',
-      title: 'Physics-Informed Landslide Model',
-      desc: 'Ensemble gradient boosted trees coupled with infinite-slope geotechnical limit equilibrium physics equations calculating dynamic Factor of Safety (FoS) and 0-100 composite risk scores.',
-      icon: Cpu,
-      items: ['Rainfall Intensity (30% Weight)', 'Soil Moisture Saturation (20%)', 'Slope Angle (20%)', 'Historical Frequency (15%)', 'Terrain Friability (10%)', 'Weather Forecast (5%)'],
-      color: 'border-purple-500/30 bg-purple-500/5 text-purple-400'
-    },
-    {
-      tier: 'TIER 4: GIS SPATIAL VISUALIZATION',
-      title: 'Interactive Command Center GIS Layer',
-      desc: 'Full-featured Leaflet.js geospatial canvas rendering animated risk heat zones across all 8 North Eastern states, telemetry sensor pins, blocked road arteries, and relief centers.',
-      icon: Map,
-      items: ['8 NE States Hazard Polygons', 'Dynamic Heatmap Circles', 'Lifeline Highway Status Overlays', 'Relief Shelter & Hospital Staging'],
-      color: 'border-emerald-500/30 bg-emerald-500/5 text-emerald-400'
-    },
-    {
-      tier: 'TIER 5: MULTI-CHANNEL EARLY WARNING (EWS)',
-      title: 'Autonomous Alert & Siren Dispatcher',
-      desc: 'Sub-second CAP (Common Alerting Protocol) compliant notifications triggered when thresholds are breached, broadcasting localized alerts across telecommunication gateways.',
-      icon: Shield,
-      items: ['Cell Broadcast & SMS Gateway', 'Automated Physical Hazard Sirens', 'WhatsApp Official Bots', 'District DDMO Push Notifications'],
-      color: 'border-red-500/30 bg-red-500/5 text-red-400'
-    },
-    {
-      tier: 'TIER 6: DECISION STAKEHOLDERS',
-      title: 'Role-Based Action Units',
-      desc: 'Actionable intelligence delivered straight to frontline responders: NDRF rescue battalions, SDRF teams, PWD road clearing squads, district collectors, and hill community citizens.',
-      icon: Users,
-      items: ['NDRF & SDRF Tactical Commands', 'State & District EOCs', 'Border Roads Organisation (BRO)', 'Local Hill Communities & Citizens'],
-      color: 'border-amber-500/30 bg-amber-500/5 text-amber-400'
-    }
-  ];
-
   return (
-    <div className="space-y-8 pb-16 max-w-5xl mx-auto">
-      {/* Header */}
-      <div className="border-b border-slate-800 pb-4">
-        <div className="flex items-center gap-2">
-          <h2 className="text-xl sm:text-2xl font-black text-white tracking-wide font-['Outfit']">
-            System Technical Architecture & Data Pipeline
-          </h2>
-          <span className="text-[10px] font-black px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-            ENTERPRISE BLUEPRINT
+    <div className="p-4 sm:p-6 space-y-6 bg-[#F5F8FC] min-h-full">
+      <div>
+        <h1 className="text-2xl font-bold text-[#14243A] font-display flex items-center gap-2.5">
+          <span className="p-2 rounded-xl bg-white border border-[#DCE5EF] text-[#2563EB] shadow-sm">
+            <Layers className="w-5 h-5" />
           </span>
-        </div>
-        <p className="text-xs text-slate-400 mt-1">
-          End-to-end technical specifications for the AI-Based Early Warning and Landslide Risk Monitoring System (MDoNER)
+          TERRAVION AI Platform Architecture
+        </h1>
+        <p className="text-sm text-[#64748B] mt-1">
+          Full-stack geospatial disaster intelligence research prototype linking 3D/2D WebGL mapping, Open-Meteo weather feeds, and an auditable heuristic risk engine.
         </p>
       </div>
 
-      {/* Interactive Tier Stack */}
-      <div className="space-y-4">
-        {tiers.map((tier, idx) => {
-          const Icon = tier.icon;
+      {/* 3-Tier Architecture Flow */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="bg-white border border-[#DCE5EF] rounded-2xl p-5 space-y-3 shadow-sm">
+          <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-[#2563EB]">
+            <Globe className="w-5 h-5" />
+          </div>
+          <h3 className="font-bold text-[#14243A] text-base font-display">1. Visualization &amp; Offline Edge</h3>
+          <ul className="text-xs text-[#64748B] space-y-1.5 leading-relaxed">
+            <li>• React 19 + TypeScript + Tailwind Light Design System</li>
+            <li>• Three.js / React Three Fiber 3D Terrain Twin + WebGL fallbacks</li>
+            <li>• Leaflet 2D GIS with OpenStreetMap, OpenTopoMap &amp; Esri tiles</li>
+            <li>• IndexedDB Offline Store-and-Forward Queue for field drafts</li>
+          </ul>
+        </div>
+
+        <div className="bg-white border border-[#DCE5EF] rounded-2xl p-5 space-y-3 shadow-sm">
+          <div className="w-10 h-10 rounded-xl bg-cyan-50 border border-cyan-200 flex items-center justify-center text-[#089DAD]">
+            <Server className="w-5 h-5" />
+          </div>
+          <h3 className="font-bold text-[#14243A] text-base font-display">2. API Gateway &amp; Security Layer</h3>
+          <ul className="text-xs text-[#64748B] space-y-1.5 leading-relaxed">
+            <li>• Node.js + Express REST API mounted via Vercel Serverless (`api/[...path].ts`)</li>
+            <li>• Scrypt salted password hashing + HMAC-SHA256 signed Bearer tokens</li>
+            <li>• Server-side Role-Based Access Control (5 distinct operational tiers)</li>
+            <li>• Rate-guarded Open-Meteo adapter with in-memory TTL caching</li>
+          </ul>
+        </div>
+
+        <div className="bg-white border border-[#DCE5EF] rounded-2xl p-5 space-y-3 shadow-sm">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
+            <Cpu className="w-5 h-5" />
+          </div>
+          <h3 className="font-bold text-[#14243A] text-base font-display">3. Heuristic Risk &amp; Grounded AI</h3>
+          <ul className="text-xs text-[#64748B] space-y-1.5 leading-relaxed">
+            <li>• Deterministic `terravion-heuristic-v2.0` weighted scoring engine</li>
+            <li>• Separate hazard vs. population-exposure indices &amp; missing-input flags</li>
+            <li>• Transparent factor attribution modal (zero fabricated ML metrics)</li>
+            <li>• Grounded Copilot with optional Gemini integration &amp; deterministic fallback</li>
+          </ul>
+        </div>
+      </div>
+
+      {/* Capability Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          {
+            icon: Compass,
+            title: '2D / 3D Dual GIS',
+            desc: 'Instant toggle between Leaflet tactical overlays and interactive R3F 3D elevation terrain.'
+          },
+          {
+            icon: Radio,
+            title: 'Virtual Sensor Lab',
+            desc: 'Isolated sandbox for threshold & stress-testing without misrepresenting live hardware.'
+          },
+          {
+            icon: WifiOff,
+            title: 'Offline Resilience',
+            desc: 'IndexedDB persistence queue with manual conflict resolution and server auth enforcement.'
+          },
+          {
+            icon: ShieldCheck,
+            title: 'Officer Approval Gate',
+            desc: 'Simulated dispatch workflow requiring explicit officer review before alert activation.'
+          }
+        ].map(card => {
+          const Icon = card.icon;
           return (
-            <React.Fragment key={idx}>
-              <div className={`glass-panel rounded-2xl p-6 border ${tier.color} shadow-xl relative`}>
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800/80 pb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-700">
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-mono font-bold tracking-widest uppercase opacity-80">
-                        {tier.tier}
-                      </span>
-                      <h3 className="text-base font-extrabold text-white mt-0.5">{tier.title}</h3>
-                    </div>
-                  </div>
-                </div>
-
-                <p className="text-xs text-slate-300 leading-relaxed my-3">{tier.desc}</p>
-
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {tier.items.map((item, i) => (
-                    <span
-                      key={i}
-                      className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-semibold text-slate-200"
-                    >
-                      • {item}
-                    </span>
-                  ))}
-                </div>
+            <div key={card.title} className="bg-white border border-[#DCE5EF] rounded-2xl p-4 space-y-2 shadow-sm">
+              <div className="flex items-center gap-2 text-[#2563EB] font-semibold text-xs">
+                <Icon className="w-4 h-4" />
+                <span className="text-[#14243A]">{card.title}</span>
               </div>
-
-              {idx < tiers.length - 1 && (
-                <div className="flex justify-center py-1">
-                  <div className="p-1 rounded-full bg-slate-800 text-cyan-400 border border-slate-700">
-                    <ArrowDown className="w-4 h-4 animate-bounce" />
-                  </div>
-                </div>
-              )}
-            </React.Fragment>
+              <p className="text-xs text-[#64748B] leading-relaxed">{card.desc}</p>
+            </div>
           );
         })}
       </div>
 
-      {/* Database Schema & REST API Endpoints Specification */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
-        {/* Schema Overview */}
-        <div className="glass-panel rounded-2xl p-5 border border-slate-800 space-y-3 text-xs">
-          <div className="flex items-center gap-2">
-            <Database className="w-4 h-4 text-cyan-400" />
-            <h3 className="text-sm font-bold text-white">PostgreSQL / Supabase Schema Design</h3>
-          </div>
-          <p className="text-slate-400 text-[11px]">Normalized relational models with spatial PostGIS indices:</p>
-          <div className="space-y-2 font-mono text-[11px] text-slate-300 bg-slate-950 p-4 rounded-xl border border-slate-800">
-            <div><strong>• Users:</strong> id, name, email, password_hash, role, district, state</div>
-            <div><strong>• Locations:</strong> id, name, geom (Point), elevation, slope, risk_level, score</div>
-            <div><strong>• Sensors:</strong> id, sensor_type, location_id, status, battery, reading, threshold</div>
-            <div><strong>• Incidents:</strong> id, title, geom, severity, issue_type, images[], status, officer</div>
-            <div><strong>• Alerts:</strong> id, title, message, severity, target_users, channels[], status</div>
-            <div><strong>• Roads:</strong> id, road_name, highway_no, district, status, alternate_route</div>
-          </div>
-        </div>
-
-        {/* REST API Endpoints Overview */}
-        <div className="glass-panel rounded-2xl p-5 border border-slate-800 space-y-3 text-xs">
-          <div className="flex items-center gap-2">
-            <Code2 className="w-4 h-4 text-emerald-400" />
-            <h3 className="text-sm font-bold text-white">Production REST API Specification</h3>
-          </div>
-          <p className="text-slate-400 text-[11px]">Core Express.js endpoints currently operational:</p>
-          <div className="space-y-1.5 font-mono text-[11px] text-slate-300 bg-slate-950 p-4 rounded-xl border border-slate-800 max-h-48 overflow-y-auto">
-            <div className="text-emerald-400">POST /api/auth/login</div>
-            <div className="text-cyan-400">GET  /api/locations</div>
-            <div className="text-cyan-400">GET  /api/sensors</div>
-            <div className="text-amber-400">POST /api/sensors</div>
-            <div className="text-emerald-400">POST /api/predictions (AI Scoring Formula)</div>
-            <div className="text-cyan-400">GET  /api/incidents</div>
-            <div className="text-amber-400">POST /api/incidents</div>
-            <div className="text-cyan-400">GET  /api/alerts</div>
-            <div className="text-red-400">POST /api/alerts (Broadcast EWS)</div>
-            <div className="text-cyan-400">GET  /api/roads</div>
-            <div className="text-cyan-400">GET  /api/analytics/summary</div>
-          </div>
+      {/* Research Scope Statement */}
+      <div className="bg-[#EEF4FA] border border-[#DCE5EF] rounded-2xl p-5 flex items-start gap-3">
+        <Database className="w-5 h-5 text-[#2563EB] shrink-0 mt-0.5" />
+        <div className="text-xs text-[#64748B] space-y-1">
+          <h4 className="font-semibold text-[#14243A] text-sm">Independent Research Prototype Scope</h4>
+          <p className="leading-relaxed">
+            TERRAVION AI is an independent personal research and engineering prototype focused on landslide risk visualization and disaster situational awareness across North East India. It is not affiliated with any government agency or deployed operational warning authority.
+          </p>
         </div>
       </div>
     </div>

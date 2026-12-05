@@ -1,50 +1,87 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { User, UserRole } from '../types';
+import { User } from '../types';
 import { api } from '../services/api';
 
 interface AuthContextType {
   user: User | null;
   token: string | null;
-  login: (email: string, password?: string, role?: UserRole) => Promise<void>;
+  isDemoSession: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  loginDemoProfile: (profileId: string) => Promise<void>;
+  register: (params: { name: string; email: string; password: string; district: string; state: string }) => Promise<void>;
   logout: () => void;
-  switchRole: (role: UserRole) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(() => {
-    const saved = localStorage.getItem('nerwatch_user');
-    return saved ? JSON.parse(saved) : null;
-  });
-  const [token, setToken] = useState<string | null>(() => {
-    return localStorage.getItem('nerwatch_token');
+    try {
+      const saved = localStorage.getItem('terravion_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
   });
 
-  const login = async (email: string, password?: string, role?: UserRole) => {
-    const res = await api.login(email, password, role);
-    setUser(res.user);
-    setToken(res.token);
-    localStorage.setItem('nerwatch_user', JSON.stringify(res.user));
-    localStorage.setItem('nerwatch_token', res.token);
+  const [token, setToken] = useState<string | null>(() => {
+    return localStorage.getItem('terravion_token');
+  });
+
+  // Verify persisted token with server on mount; clear stale/forged sessions cleanly
+  useEffect(() => {
+    if (!token) return;
+    api.verifySession(token).then(validUser => {
+      if (!validUser) {
+        setUser(null);
+        setToken(null);
+        localStorage.removeItem('terravion_user');
+        localStorage.removeItem('terravion_token');
+      }
+    });
+  }, [token]);
+
+  const persistSession = (nextUser: User, nextToken: string) => {
+    setUser(nextUser);
+    setToken(nextToken);
+    localStorage.setItem('terravion_user', JSON.stringify(nextUser));
+    localStorage.setItem('terravion_token', nextToken);
+  };
+
+  const login = async (email: string, password: string) => {
+    const res = await api.login(email, password);
+    persistSession(res.user, res.token);
+  };
+
+  const loginDemoProfile = async (profileId: string) => {
+    const res = await api.demoLogin(profileId);
+    persistSession(res.user, res.token);
+  };
+
+  const register = async (params: { name: string; email: string; password: string; district: string; state: string }) => {
+    const res = await api.register(params);
+    persistSession(res.user, res.token);
   };
 
   const logout = () => {
     setUser(null);
     setToken(null);
-    localStorage.removeItem('nerwatch_user');
-    localStorage.removeItem('nerwatch_token');
-  };
-
-  const switchRole = (role: UserRole) => {
-    if (!user) return;
-    const updated = { ...user, role };
-    setUser(updated);
-    localStorage.setItem('nerwatch_user', JSON.stringify(updated));
+    localStorage.removeItem('terravion_user');
+    localStorage.removeItem('terravion_token');
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, switchRole }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        isDemoSession: Boolean(user?.isDemoAccount),
+        login,
+        loginDemoProfile,
+        register,
+        logout
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

@@ -1,75 +1,148 @@
 @import "tailwindcss";
 
+:root {
+  --tv-bg: #F5F8FC;
+  --tv-surface: #FFFFFF;
+  --tv-surface-secondary: #EEF4FA;
+  --tv-text-primary: #14243A;
+  --tv-text-secondary: #64748B;
+  --tv-blue: #2563EB;
+  --tv-teal: #089DAD;
+  --tv-border: #DCE5EF;
+  --tv-risk-low: #16A34A;
+  --tv-risk-moderate: #F59E0B;
+  --tv-risk-high: #EA580C;
+  --tv-risk-critical: #DC2626;
+}
+
 @layer base {
+  html {
+    background-color: var(--tv-bg);
+    color: var(--tv-text-primary);
+    scroll-behavior: smooth;
+  }
+
   body {
-    background-color: #071324;
-    color: #f1f5f9;
+    background-color: var(--tv-bg);
+    color: var(--tv-text-primary);
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     overflow-x: hidden;
   }
+
+  h1, h2, h3, h4, .font-heading {
+    font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #2563EB;
+    outline-offset: 2px;
+  }
 }
 
-/* Custom Scrollbar */
+/* Custom Scientific Scrollbar */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(11, 25, 44, 0.6);
+  background: #EEF4FA;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(56, 189, 248, 0.25);
+  background: #CBD5E1;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(56, 189, 248, 0.45);
+  background: #94A3B8;
 }
 
-/* Glassmorphism Classes */
-.glass-panel {
-  background: rgba(15, 23, 42, 0.75);
+/* Scientific Surface Cards (Controlled Glass & Clean Borders) */
+.tv-card {
+  background: #FFFFFF;
+  border: 1px solid #DCE5EF;
+  box-shadow: 0 1px 3px rgba(20, 36, 58, 0.04), 0 4px 16px rgba(20, 36, 58, 0.03);
+}
+
+.tv-card-subtle {
+  background: #EEF4FA;
+  border: 1px solid #DCE5EF;
+}
+
+.tv-glass {
+  background: rgba(255, 255, 255, 0.86);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid #DCE5EF;
+  box-shadow: 0 8px 28px rgba(20, 36, 58, 0.06);
+}
+
+/* Legacy class bridge so incremental components stay clean */
+.glass-panel {
+  background: #FFFFFF;
+  border: 1px solid #DCE5EF;
+  box-shadow: 0 1px 3px rgba(20, 36, 58, 0.04), 0 6px 20px rgba(20, 36, 58, 0.04);
 }
 
 .glass-panel-glow {
-  background: rgba(15, 23, 42, 0.85);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(56, 189, 248, 0.2);
-  box-shadow: 0 0 25px -5px rgba(14, 165, 233, 0.15);
+  background: #FFFFFF;
+  border: 1px solid #C7D7EA;
+  box-shadow: 0 10px 30px rgba(37, 99, 235, 0.08);
 }
 
 .glass-card-hover {
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .glass-card-hover:hover {
   transform: translateY(-2px);
-  border-color: rgba(56, 189, 248, 0.4);
-  box-shadow: 0 12px 24px -6px rgba(0, 0, 0, 0.5);
+  border-color: #93C5FD;
+  box-shadow: 0 12px 24px -6px rgba(20, 36, 58, 0.08);
 }
 
-/* Radar Sweep Keyframes */
-@keyframes radarSweep {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+/* Smooth fade-in */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-.animate-radar-sweep {
-  animation: radarSweep 4s linear infinite;
+.animate-fadeIn {
+  animation: fadeIn 0.25s ease-out forwards;
 }
 
-/* Leaflet Overrides */
+/* Reduced Motion Support */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Leaflet Light Scientific Theme Overrides */
 .leaflet-popup-content-wrapper {
-  background: #0f172a !important;
-  color: #f8fafc !important;
+  background: #FFFFFF !important;
+  color: #14243A !important;
   border-radius: 12px !important;
-  border: 1px solid rgba(56, 189, 248, 0.3) !important;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5) !important;
+  border: 1px solid #DCE5EF !important;
+  box-shadow: 0 16px 32px rgba(20, 36, 58, 0.14) !important;
   padding: 0 !important;
   overflow: hidden !important;
 }
@@ -80,13 +153,13 @@
 }
 
 .leaflet-popup-tip {
-  background: #0f172a !important;
-  border: 1px solid rgba(56, 189, 248, 0.3) !important;
+  background: #FFFFFF !important;
+  border: 1px solid #DCE5EF !important;
 }
 
 .leaflet-container {
-  font-family: inherit !important;
+  font-family: 'Inter', system-ui, sans-serif !important;
   width: 100% !important;
   height: 100% !important;
-  background-color: #0b192c !important;
+  background-color: #EEF4FA !important;
 }

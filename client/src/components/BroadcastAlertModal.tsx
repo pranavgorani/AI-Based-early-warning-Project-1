@@ -8,12 +8,11 @@ import {
   Send,
   MessageSquare,
   Smartphone,
-  Mail,
   Volume2,
   CheckCircle2,
-  AlertCircle,
   Sparkles,
-  Globe
+  Globe,
+  AlertTriangle
 } from 'lucide-react';
 
 interface BroadcastAlertModalProps {
@@ -29,239 +28,246 @@ export const BroadcastAlertModal: React.FC<BroadcastAlertModalProps> = ({
 }) => {
   const [title, setTitle] = useState(
     location
-      ? `EMERGENCY ALERT: Landslide Threat at ${location.name}`
-      : 'EMERGENCY ALERT: Severe Landslide Vulnerability Detected'
+      ? `ADVISORY DRAFT: Elevated Landslide Susceptibility — ${location.name}`
+      : 'ADVISORY DRAFT: Elevated Slope Instability Sector'
   );
-  const [severity, setSeverity] = useState<'Information' | 'Advisory' | 'Warning' | 'Emergency'>('Emergency');
+  const [severity, setSeverity] = useState<'Information' | 'Advisory' | 'Warning' | 'Emergency'>('Warning');
   const [message, setMessage] = useState(
     location
-      ? `Heavy continuous rainfall and critical soil moisture saturation have triggered acute landslide probability at ${location.name}, ${location.district} (${location.state}). High risk of debris flow.`
-      : 'Continuous heavy rainfall has saturated mountain slopes. All residents in vulnerable hill sectors must stay vigilant and prepare for temporary relocation.'
+      ? `Heuristic monitoring notes elevated rainfall (${location.rainfall_24h} mm/24h) and soil moisture (${location.soil_moisture_pct}%) at ${location.name}, ${location.district} (${location.state}). Subject to authorized officer review.`
+      : 'Elevated precipitation and slope moisture detected in monitored corridors. Subject to authorized officer verification.'
   );
   const [recommendedAction, setRecommendedAction] = useState(
-    location?.recommended_action || 'Evacuate vulnerable dwellings immediately to designated community shelters. Halt travel on arterial hill roads.'
+    location?.recommended_action || 'Conduct field verification and review travel advisories prior to publication.'
   );
-  const [regionalTranslation, setRegionalTranslation] = useState<string>(
-    'चेतावनी: पहाड़ी ढलानों पर भारी भूस्खलन का खतरा। सुरक्षित आश्रयों में जाएं।'
+  const [hindiTranslation, setHindiTranslation] = useState(
+    'मसौदा चेतावनी: संवेदनशील पहाड़ी मार्गों पर संभावित भूस्खलन जोखिम। अधिकारी समीक्षा आवश्यक।'
   );
-  const [marathiTranslation, setMarathiTranslation] = useState<string>(
-    'इशारा: डोंगराळ उतारांवर दरड कोसळण्याचा मोठा धोका निर्माण झाला आहे. सुरक्षित निवारा केंद्रात जा.'
-  );
-  const [channels, setChannels] = useState<string[]>(['SMS', 'Mobile Push', 'WhatsApp', 'Local Siren']);
-  const [targetGroup, setTargetGroup] = useState('All Residents, District Officials & Transport Operators');
+  const [channels, setChannels] = useState<string[]>(['SMS', 'Mobile Push']);
+  const [targetGroup, setTargetGroup] = useState('Reviewing Officers & District Control (Simulation Queue)');
+  const [expiryHours, setExpiryHours] = useState(12);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGeneratingAI, setIsGeneratingAI] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
   const toggleChannel = (ch: string) => {
-    setChannels(prev =>
-      prev.includes(ch) ? prev.filter(c => c !== ch) : [...prev, ch]
-    );
+    setChannels(prev => (prev.includes(ch) ? prev.filter(c => c !== ch) : [...prev, ch]));
   };
 
   const handleGenerateWithAI = async () => {
     setIsGeneratingAI(true);
+    setError(null);
     try {
       const res = await geminiService.generateAdvisoryBulletin({
-        location: location ? location.name : 'Northeast Hill Artery',
+        location: location ? location.name : 'Northeast Hill Corridor',
         district: location ? location.district : 'Monitored District',
         state: location ? location.state : 'NER',
         severity,
-        risk_score: location ? location.risk_score : 85,
+        risk_score: location ? location.risk_score : 75,
         target_audience: targetGroup
       });
-
       if (res.english) setMessage(res.english);
-      if (res.regional) setRegionalTranslation(res.regional);
-      if (res.marathi) setMarathiTranslation(res.marathi);
-    } catch {
-      // Handled in service fallback
+      if (res.regional) setHindiTranslation(res.regional);
+    } catch (err: any) {
+      setError(err?.message || 'Unable to generate AI draft.');
     } finally {
       setIsGeneratingAI(false);
     }
   };
 
-  const handleBroadcast = async (e: React.FormEvent) => {
+  const handleSubmitDraft = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
+    setError(null);
     try {
+      const expiresAt = new Date(Date.now() + expiryHours * 3600 * 1000).toISOString();
       const created = await api.broadcastAlert({
         title,
-        message: `${message}\n[Hindi]: ${regionalTranslation}\n[Marathi]: ${marathiTranslation}`,
+        message: `${message}\n[Hindi Draft — Officer Review Required]: ${hindiTranslation}`,
         severity,
         alert_type: 'Landslide Risk Alert',
-        location: location ? location.name : 'NER Hill Sector',
-        district: location ? location.district : 'Multiple Districts',
+        location: location ? location.name : 'NER Corridor',
+        district: location ? location.district : 'All Districts',
         state: location ? location.state : 'North East Region',
         target_users: targetGroup,
         channels: channels as any,
+        status: 'Pending Review',
+        expires_at: expiresAt,
         recommended_action: recommendedAction
       });
       setSuccess(true);
       setTimeout(() => {
         onAlertBroadcasted(created);
         onClose();
-      }, 1200);
-    } catch (err) {
-      console.error(err);
+      }, 900);
+    } catch (err: any) {
+      setError(err?.message || 'Submission denied. Sign in as an authorized officer to submit advisory drafts.');
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fadeIn">
-      <div className="relative w-full max-w-xl bg-slate-900 border border-red-500/40 rounded-2xl shadow-2xl overflow-hidden glass-panel-glow text-slate-100">
-        <div className="flex items-center justify-between p-5 border-b border-slate-800 bg-slate-950/80">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#14243A]/45 backdrop-blur-xs animate-fadeIn"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Draft Simulated Advisory for Officer Review"
+    >
+      <div className="relative w-full max-w-xl bg-white border border-[#DCE5EF] rounded-2xl shadow-2xl overflow-hidden text-[#14243A]">
+        <div className="flex items-center justify-between p-5 border-b border-[#DCE5EF] bg-[#F5F8FC]">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-red-500/20 text-red-400 border border-red-500/30">
-              <Radio className="w-5 h-5 animate-pulse" />
+            <div className="p-2.5 rounded-xl bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]">
+              <Radio className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-white tracking-wide">
-                Multi-Channel Early Warning Dispatcher
-              </h3>
-              <p className="text-xs text-slate-400">
-                Official Common Alerting Protocol (CAP) Multi-Lingual Broadcast
+              <h3 className="text-base font-bold text-[#14243A]">Advisory Draft & Approval Queue</h3>
+              <p className="text-xs text-[#64748B]">
+                Simulation Mode — Submissions enter Pending Review; no real SMS/sirens are triggered.
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
+            className="p-1.5 text-[#64748B] hover:text-[#14243A] rounded-lg hover:bg-[#EEF4FA]"
+            aria-label="Close Advisory Modal"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {success ? (
-          <div className="p-10 text-center space-y-4">
-            <div className="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center mx-auto">
-              <CheckCircle2 className="w-10 h-10" />
+          <div className="p-10 text-center space-y-3">
+            <div className="w-14 h-14 rounded-full bg-[#F0FDF4] text-[#16A34A] border border-[#BBF7D0] flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-8 h-8" />
             </div>
-            <h4 className="text-lg font-bold text-white">Emergency Warning Broadcasted</h4>
-            <p className="text-xs text-slate-400 max-w-md mx-auto">
-              Alert successfully pushed across SMS Gateways, WhatsApp Broadcasts, Mobile Cell Broadcast, and Local Disaster Sirens.
+            <h4 className="text-base font-bold text-[#14243A]">Advisory Draft Queued for Officer Review</h4>
+            <p className="text-xs text-[#64748B] max-w-md mx-auto">
+              Recorded in the Alerts Center audit log in simulation mode.
             </p>
           </div>
         ) : (
-          <form onSubmit={handleBroadcast} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
-            {/* Severity Level */}
+          <form onSubmit={handleSubmitDraft} className="p-5 sm:p-6 space-y-4 max-h-[76vh] overflow-y-auto text-xs">
+            {error && (
+              <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
-                  Alert Severity Level
+                <label className="font-semibold text-[#14243A] uppercase tracking-wider text-[11px]">
+                  Severity Classification
                 </label>
                 <button
                   type="button"
                   onClick={handleGenerateWithAI}
                   disabled={isGeneratingAI}
-                  className="text-cyan-400 hover:text-cyan-300 font-bold text-[11px] flex items-center gap-1"
+                  className="text-[#2563EB] hover:underline font-semibold text-[11px] flex items-center gap-1"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>{isGeneratingAI ? 'Generating AI Bulletin...' : 'Auto-Draft with Gemini AI'}</span>
+                  <span>{isGeneratingAI ? 'Drafting...' : 'Generate AI Draft'}</span>
                 </button>
               </div>
-
               <div className="grid grid-cols-4 gap-2">
                 {(['Information', 'Advisory', 'Warning', 'Emergency'] as const).map(lvl => (
                   <button
                     key={lvl}
                     type="button"
                     onClick={() => setSeverity(lvl)}
-                    className={`py-2 text-xs font-bold rounded-xl border transition-all ${
+                    className={`py-2 text-xs font-semibold rounded-xl border transition-colors ${
                       severity === lvl
-                        ? lvl === 'Emergency'
-                          ? 'bg-red-500/20 text-red-300 border-red-500 shadow-sm'
-                          : lvl === 'Warning'
-                          ? 'bg-orange-500/20 text-orange-300 border-orange-500'
-                          : lvl === 'Advisory'
-                          ? 'bg-amber-500/20 text-amber-300 border-amber-500'
-                          : 'bg-blue-500/20 text-blue-300 border-blue-500'
-                        : 'bg-slate-800/60 border-slate-700/60 text-slate-400 hover:text-slate-200'
+                        ? 'bg-[#2563EB] text-white border-[#2563EB]'
+                        : 'bg-[#F5F8FC] border-[#DCE5EF] text-[#475569] hover:bg-[#EEF4FA]'
                     }`}
                   >
-                    {lvl === 'Emergency' ? 'Red Alert' : lvl}
+                    {lvl}
                   </button>
                 ))}
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Alert Title
+              <label className="block font-semibold text-[#14243A] uppercase tracking-wider text-[11px] mb-1">
+                Advisory Title
               </label>
               <input
                 type="text"
                 value={title}
                 onChange={e => setTitle(e.target.value)}
                 required
-                className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-red-500"
+                className="w-full px-3.5 py-2 bg-[#F5F8FC] border border-[#DCE5EF] rounded-xl text-xs text-[#14243A] focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Detailed Warning Message (English)
+              <label className="block font-semibold text-[#14243A] uppercase tracking-wider text-[11px] mb-1">
+                English Draft (Requires Officer Review)
               </label>
               <textarea
                 value={message}
                 onChange={e => setMessage(e.target.value)}
                 rows={3}
                 required
-                className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-red-500"
+                className="w-full px-3.5 py-2 bg-[#F5F8FC] border border-[#DCE5EF] rounded-xl text-xs text-[#14243A] focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                <Globe className="w-3.5 h-3.5 text-cyan-400" />
-                Hindi Broadcast Text (Disaster Cell)
+              <label className="block font-semibold text-[#14243A] uppercase tracking-wider text-[11px] mb-1 flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5 text-[#089DAD]" />
+                Hindi Draft (Verified Translation Required Before Live Use)
               </label>
               <textarea
-                value={regionalTranslation}
-                onChange={e => setRegionalTranslation(e.target.value)}
+                value={hindiTranslation}
+                onChange={e => setHindiTranslation(e.target.value)}
                 rows={2}
-                className="w-full px-3.5 py-2 bg-slate-950/80 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-cyan-500"
+                className="w-full px-3.5 py-2 bg-[#F5F8FC] border border-[#DCE5EF] rounded-xl text-xs text-[#14243A] focus:outline-none focus:border-[#089DAD]"
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                <Globe className="w-3.5 h-3.5 text-emerald-400" />
-                Marathi Broadcast Text (मराठी आपत्कालीन संदेश)
-              </label>
-              <textarea
-                value={marathiTranslation}
-                onChange={e => setMarathiTranslation(e.target.value)}
-                rows={2}
-                className="w-full px-3.5 py-2 bg-slate-950/80 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold text-[#14243A] uppercase tracking-wider text-[11px] mb-1">
+                  Recommended Action
+                </label>
+                <input
+                  type="text"
+                  value={recommendedAction}
+                  onChange={e => setRecommendedAction(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE5EF] rounded-xl text-xs text-[#14243A]"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-[#14243A] uppercase tracking-wider text-[11px] mb-1">
+                  Expiration Window (Hours)
+                </label>
+                <select
+                  value={expiryHours}
+                  onChange={e => setExpiryHours(Number(e.target.value))}
+                  className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE5EF] rounded-xl text-xs text-[#14243A]"
+                >
+                  <option value={6}>6 Hours</option>
+                  <option value={12}>12 Hours</option>
+                  <option value={24}>24 Hours</option>
+                  <option value={48}>48 Hours</option>
+                </select>
+              </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Mandatory Protective Action
-              </label>
-              <input
-                type="text"
-                value={recommendedAction}
-                onChange={e => setRecommendedAction(e.target.value)}
-                required
-                className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-red-500"
-              />
-            </div>
-
-            {/* Target Channels */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Dissemination Channels
+              <label className="block font-semibold text-[#14243A] uppercase tracking-wider text-[11px] mb-1.5">
+                Simulated Channels
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
                   { name: 'SMS', icon: Smartphone },
                   { name: 'Mobile Push', icon: Send },
                   { name: 'WhatsApp', icon: MessageSquare },
-                  { name: 'Local Siren', icon: Volume2 },
+                  { name: 'Local Siren', icon: Volume2 }
                 ].map(({ name, icon: Icon }) => {
                   const active = channels.includes(name);
                   return (
@@ -269,35 +275,35 @@ export const BroadcastAlertModal: React.FC<BroadcastAlertModalProps> = ({
                       key={name}
                       type="button"
                       onClick={() => toggleChannel(name)}
-                      className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border text-xs font-semibold transition-all ${
+                      className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border text-xs font-semibold ${
                         active
-                          ? 'bg-red-500/20 text-red-300 border-red-500 shadow-sm'
-                          : 'bg-slate-800/40 text-slate-400 border-slate-700'
+                          ? 'bg-[#EFF6FF] text-[#2563EB] border-[#2563EB]'
+                          : 'bg-[#F5F8FC] text-[#64748B] border-[#DCE5EF]'
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
-                      {name}
+                      <span>{name}</span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            <div className="pt-2 flex items-center justify-end gap-3 border-t border-slate-800">
+            <div className="pt-3 flex items-center justify-end gap-2 border-t border-[#DCE5EF]">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-xl transition-colors"
+                className="px-4 py-2 text-xs font-semibold text-[#14243A] bg-[#F5F8FC] border border-[#DCE5EF] hover:bg-[#EEF4FA] rounded-xl"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting || channels.length === 0}
-                className="flex items-center gap-2 px-5 py-2.5 text-xs font-black text-white bg-red-600 hover:bg-red-500 disabled:opacity-50 rounded-xl shadow-lg shadow-red-600/30 transition-all"
+                className="flex items-center gap-2 px-5 py-2 text-xs font-semibold text-white bg-[#2563EB] hover:bg-blue-700 disabled:opacity-50 rounded-xl"
               >
-                <Radio className="w-4 h-4 animate-pulse" />
-                {isSubmitting ? 'Broadcasting...' : 'Broadcast Multi-Channel Warning'}
+                <Radio className="w-4 h-4" />
+                <span>{isSubmitting ? 'Queueing Draft...' : 'Submit Draft for Officer Review'}</span>
               </button>
             </div>
           </form>

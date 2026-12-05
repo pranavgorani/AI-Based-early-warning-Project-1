@@ -1,40 +1,29 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { RiskPrediction } from '../types';
+import React, { useState, useEffect } from 'react';
+import { RiskPrediction, HeuristicEngineResult } from '../types';
 import { api } from '../services/api';
-import { geminiService } from '../services/geminiService';
 import { RiskBadge } from '../components/RiskBadge';
 import {
   Cpu,
-  Sparkles,
   Sliders,
-  Clock,
-  CheckCircle2,
+  RotateCcw,
+  Download,
   AlertTriangle,
   Droplets,
   Mountain,
-  History,
-  Info,
-  ShieldCheck,
-  Zap,
-  ArrowRight,
-  RefreshCw,
-  GitBranch,
-  Layers,
-  Thermometer,
-  CloudLightning,
-  Workflow
+  CheckCircle2,
+  Info
 } from 'lucide-react';
 import {
-  LineChart,
-  Line,
+  ResponsiveContainer,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  Cell
+  LineChart,
+  Line,
+  Legend
 } from 'recharts';
 
 interface AIPredictionsPageProps {
@@ -42,591 +31,468 @@ interface AIPredictionsPageProps {
   onPredictionAdded: (pred: RiskPrediction) => void;
 }
 
-export const AIPredictionsPage: React.FC<AIPredictionsPageProps> = ({
-  predictions,
-  onPredictionAdded
-}) => {
-  // Simulator Inputs
-  const [state, setState] = useState('Arunachal Pradesh');
-  const [district, setDistrict] = useState('Tawang');
-  const [locationName, setLocationName] = useState('Tawang Sela Corridor Km 14');
-  const [rainfallIntensity, setRainfallIntensity] = useState(38); // mm/hr
-  const [cumulativeRainfall, setCumulativeRainfall] = useState(148); // mm
-  const [soilMoisture, setSoilMoisture] = useState(88); // %
-  const [slopeAngle, setSlopeAngle] = useState(42); // degrees
-  const [elevation, setElevation] = useState(3048); // meters
-  const [historicalIncidents, setHistoricalIncidents] = useState(16); // count
-  const [temperature, setTemperature] = useState(18); // °C
-  const [terrainVulnerability, setTerrainVulnerability] = useState(80); // 0-100
-  const [weatherForecastRisk, setWeatherForecastRisk] = useState(85); // 0-100
+interface SimParams {
+  state: string;
+  district: string;
+  locationName: string;
+  rainfallIntensity: number;
+  cumulativeRainfall: number;
+  forecastRainfall: number;
+  soilMoisture: number;
+  slope: number;
+  elevation: number;
+  historicalIncidents: number;
+  geologicalRisk: number;
+  sensorAnomalies: number;
+  satelliteChange: number;
+}
 
-  // Real-time calculation engine following exact Phase 2 requirements:
-  // Rainfall Contribution: 30%
-  // Soil Moisture: 20%
-  // Slope Angle: 20%
-  // Historical Landslide Frequency: 15%
-  // Terrain Vulnerability: 10%
-  // Weather Forecast: 5%
-  const computedMetrics = useMemo(() => {
-    // Normalizations to 0-100
-    const rainScore = Math.min(100, Math.round((cumulativeRainfall / 160) * 65 + (rainfallIntensity / 50) * 35));
-    const moistureScore = Math.min(100, Math.max(0, soilMoisture));
-    const slopeScore = Math.min(100, Math.round((slopeAngle / 50) * 100));
-    const histScore = Math.min(100, Math.round((historicalIncidents / 25) * 100));
-    const terrainScore = Math.min(100, Math.max(0, terrainVulnerability));
-    const forecastScore = Math.min(100, Math.max(0, weatherForecastRisk));
+const BASELINE_PARAMS: SimParams = {
+  state: 'Arunachal Pradesh',
+  district: 'Tawang',
+  locationName: 'Tawang Sela Research Corridor',
+  rainfallIntensity: 14,
+  cumulativeRainfall: 58,
+  forecastRainfall: 32,
+  soilMoisture: 62,
+  slope: 34,
+  elevation: 3048,
+  historicalIncidents: 12,
+  geologicalRisk: 68,
+  sensorAnomalies: 0,
+  satelliteChange: 18
+};
 
-    const totalRaw =
-      rainScore * 0.30 +
-      moistureScore * 0.20 +
-      slopeScore * 0.20 +
-      histScore * 0.15 +
-      terrainScore * 0.10 +
-      forecastScore * 0.05;
+const SCENARIOS: Record<string, { label: string; patch: Partial<SimParams> }> = {
+  normal: { label: 'Normal Monitoring', patch: BASELINE_PARAMS },
+  monsoon: {
+    label: 'Heavy Monsoon',
+    patch: { rainfallIntensity: 28, cumulativeRainfall: 135, forecastRainfall: 75, soilMoisture: 80, sensorAnomalies: 1 }
+  },
+  saturated: {
+    label: 'Saturated Soil',
+    patch: { rainfallIntensity: 18, cumulativeRainfall: 110, forecastRainfall: 45, soilMoisture: 93, sensorAnomalies: 2 }
+  },
+  extreme: {
+    label: 'Extreme Rainfall',
+    patch: { rainfallIntensity: 48, cumulativeRainfall: 225, forecastRainfall: 120, soilMoisture: 95, slope: 42, sensorAnomalies: 3, satelliteChange: 46 }
+  },
+  sensorLoss: {
+    label: 'Sensor Disruption',
+    patch: { rainfallIntensity: 22, cumulativeRainfall: 95, soilMoisture: 74, sensorAnomalies: 4, satelliteChange: 35 }
+  }
+};
 
-    const riskScore = Math.min(100, Math.max(0, Math.round(totalRaw)));
+export const AIPredictionsPage: React.FC<AIPredictionsPageProps> = ({ onPredictionAdded }) => {
+  const [params, setParams] = useState<SimParams>(BASELINE_PARAMS);
+  const [baselineResult, setBaselineResult] = useState<HeuristicEngineResult | null>(null);
+  const [simResult, setSimResult] = useState<HeuristicEngineResult | null>(null);
+  const [isComputing, setIsComputing] = useState(false);
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
 
-    // Risk Levels:
-    // 0-25 = LOW
-    // 26-50 = MODERATE
-    // 51-75 = HIGH
-    // 76-100 = CRITICAL
-    let category: 'Low Risk' | 'Moderate Risk' | 'High Risk' | 'Critical Risk' = 'Low Risk';
-    let timeWindow = 'Beyond 48 Hours';
+  // Fetch baseline score once
+  useEffect(() => {
+    api
+      .predictRisk({
+        rainfallIntensity: BASELINE_PARAMS.rainfallIntensity,
+        cumulativeRainfall: BASELINE_PARAMS.cumulativeRainfall,
+        forecastRainfall: BASELINE_PARAMS.forecastRainfall,
+        soilMoisture: BASELINE_PARAMS.soilMoisture,
+        slope: BASELINE_PARAMS.slope,
+        elevation: BASELINE_PARAMS.elevation,
+        historicalIncidents: BASELINE_PARAMS.historicalIncidents,
+        geologicalRisk: BASELINE_PARAMS.geologicalRisk,
+        sensorAnomalies: BASELINE_PARAMS.sensorAnomalies,
+        satelliteChange: BASELINE_PARAMS.satelliteChange
+      })
+      .then(setBaselineResult)
+      .catch(() => {});
+  }, []);
 
-    if (riskScore >= 76) {
-      category = 'Critical Risk';
-      timeWindow = 'Next 6–12 Hours';
-    } else if (riskScore >= 51) {
-      category = 'High Risk';
-      timeWindow = 'Next 12–24 Hours';
-    } else if (riskScore >= 26) {
-      category = 'Moderate Risk';
-      timeWindow = 'Next 24–48 Hours';
-    } else {
-      category = 'Low Risk';
-      timeWindow = 'Standard Baseline Monitoring';
-    }
-
-    const probability = Math.round(Math.min(99, Math.max(8, riskScore * 0.94 + 5)));
-    const aiConfidence = 94.2;
-
-    return {
-      riskScore,
-      category,
-      probability,
-      timeWindow,
-      aiConfidence,
-      rainScore,
-      moistureScore,
-      slopeScore,
-      histScore,
-      terrainScore,
-      forecastScore
-    };
-  }, [
-    rainfallIntensity,
-    cumulativeRainfall,
-    soilMoisture,
-    slopeAngle,
-    historicalIncidents,
-    terrainVulnerability,
-    weatherForecastRisk
-  ]);
-
-  // AI Explainability text
-  const [aiExplanation, setAiExplanation] = useState<string>(
-    'High landslide probability detected due to intense rainfall, elevated soil saturation, steep terrain, and historical landslide activity.'
-  );
-  const [isGeneratingAI, setIsGeneratingAI] = useState<boolean>(false);
-
-  // Dynamic explanation update when risk level changes
+  // Recompute simulated conditions via actual backend risk engine
   useEffect(() => {
     let active = true;
-    const updateExplanation = async () => {
-      setIsGeneratingAI(true);
-      try {
-        const text = await geminiService.generateRiskExplanation({
-          location_name: locationName,
-          district,
-          state,
-          risk_score: computedMetrics.riskScore,
-          rainfall_intensity: rainfallIntensity,
-          cumulative_rainfall_24h: cumulativeRainfall,
-          soil_moisture: soilMoisture,
-          slope_angle: slopeAngle,
-          elevation,
-          historical_incidents: historicalIncidents
+    setIsComputing(true);
+    const timer = window.setTimeout(() => {
+      api
+        .predictRisk({
+          rainfallIntensity: params.rainfallIntensity,
+          cumulativeRainfall: params.cumulativeRainfall,
+          forecastRainfall: params.forecastRainfall,
+          soilMoisture: params.soilMoisture,
+          slope: params.slope,
+          elevation: params.elevation,
+          historicalIncidents: params.historicalIncidents,
+          geologicalRisk: params.geologicalRisk,
+          sensorAnomalies: params.sensorAnomalies,
+          satelliteChange: params.satelliteChange
+        })
+        .then(res => {
+          if (active) setSimResult(res);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active) setIsComputing(false);
         });
-        if (active) setAiExplanation(text);
-      } catch {
-        if (active) {
-          setAiExplanation(
-            `High landslide probability (${computedMetrics.riskScore}/100) detected due to continuous rainfall (${cumulativeRainfall}mm), elevated soil saturation (${soilMoisture}%), steep ${slopeAngle}° terrain, and historical recurrence.`
-          );
-        }
-      } finally {
-        if (active) setIsGeneratingAI(false);
-      }
-    };
+    }, 180);
 
-    const timer = setTimeout(updateExplanation, 500);
     return () => {
       active = false;
-      clearTimeout(timer);
+      window.clearTimeout(timer);
     };
-  }, [
-    computedMetrics.riskScore,
-    locationName,
-    district,
-    state,
-    cumulativeRainfall,
-    soilMoisture,
-    slopeAngle
-  ]);
+  }, [params]);
 
-  // Factor breakdown bar data
-  const factorBarData = [
-    { factor: 'Rainfall (30%)', value: computedMetrics.rainScore, contribution: '30%', color: '#06b6d4' },
-    { factor: 'Soil Moisture (20%)', value: computedMetrics.moistureScore, contribution: '20%', color: '#3b82f6' },
-    { factor: 'Slope Risk (20%)', value: computedMetrics.slopeScore, contribution: '20%', color: '#f97316' },
-    { factor: 'Historical Risk (15%)', value: computedMetrics.histScore, contribution: '15%', color: '#a855f7' },
-    { factor: 'Terrain Friability (10%)', value: computedMetrics.terrainScore, contribution: '10%', color: '#eab308' },
-    { factor: 'Weather Forecast (5%)', value: computedMetrics.forecastScore, contribution: '5%', color: '#ef4444' }
-  ];
-
-  // Forecast trend curve
-  const forecastData = [
-    { hour: 'Now', score: computedMetrics.riskScore },
-    { hour: '+3h', score: Math.min(100, computedMetrics.riskScore + 4) },
-    { hour: '+6h', score: Math.min(100, computedMetrics.riskScore + 6) },
-    { hour: '+12h', score: Math.min(100, computedMetrics.riskScore + 2) },
-    { hour: '+18h', score: Math.max(20, computedMetrics.riskScore - 8) },
-    { hour: '+24h', score: Math.max(20, computedMetrics.riskScore - 18) }
-  ];
-
-  const handleSaveToPipeline = () => {
-    const newPred: RiskPrediction = {
-      id: `prd-${Date.now()}`,
-      location_id: `loc-${Date.now()}`,
-      location_name: locationName,
-      district,
-      state,
-      risk_score: computedMetrics.riskScore,
-      risk_category: computedMetrics.category,
-      probability: computedMetrics.probability,
-      rainfall_intensity: rainfallIntensity,
-      cumulative_rainfall_24h: cumulativeRainfall,
-      soil_moisture: soilMoisture,
-      slope_angle: slopeAngle,
-      elevation,
-      contributing_factors: [
-        `Rainfall Contribution: ${computedMetrics.rainScore}%`,
-        `Soil Moisture Saturation: ${computedMetrics.moistureScore}%`,
-        `Slope Angle: ${slopeAngle}°`,
-        `Historical Landslide Count: ${historicalIncidents}`
-      ],
-      recommended_action:
-        computedMetrics.category === 'Critical Risk'
-          ? 'Initiate immediate Code Red evacuation notice, close uphill road artery, and mobilize NDRF Battalion.'
-          : computedMetrics.category === 'High Risk'
-          ? 'Place BRO earthmovers on 15-minute standby and restrict non-essential traffic.'
-          : 'Maintain continuous automated IoT telemetry surveillance.',
-      time_window: computedMetrics.timeWindow,
-      created_at: new Date().toISOString()
-    };
-    onPredictionAdded(newPred);
-    alert(`Prediction saved! Composite Risk: ${computedMetrics.riskScore}/100 [${computedMetrics.category}] logged to central GIS pipeline.`);
+  const handleSaveSimulation = async () => {
+    try {
+      const saved = await api.runPrediction({
+        location_name: params.locationName,
+        district: params.district,
+        state: params.state,
+        rainfall_intensity: params.rainfallIntensity,
+        cumulative_rainfall_24h: params.cumulativeRainfall,
+        forecast_rainfall_24h: params.forecastRainfall,
+        soil_moisture: params.soilMoisture,
+        slope_angle: params.slope,
+        elevation: params.elevation,
+        historical_incidents: params.historicalIncidents,
+        geological_risk: params.geologicalRisk,
+        sensor_anomalies: params.sensorAnomalies,
+        satellite_change: params.satelliteChange
+      });
+      onPredictionAdded(saved);
+      setSaveNotice(`Simulation logged (${saved.id}) with score ${saved.risk_score}/100 (${saved.risk_category}).`);
+      setTimeout(() => setSaveNotice(null), 5000);
+    } catch {
+      setSaveNotice('Unable to save simulation while backend is unreachable.');
+    }
   };
 
+  const handleExportSimulation = () => {
+    const payload = {
+      disclaimer: 'Research Simulation — Not an Official Warning',
+      exportedAt: new Date().toISOString(),
+      inputs: params,
+      baseline: baselineResult,
+      simulated: simResult
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `TERRAVION_Simulation_${params.district.replace(/\s+/g, '_')}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const deltaScore = simResult && baselineResult ? simResult.riskScore - baselineResult.riskScore : 0;
+
+  const comparisonChart = [
+    {
+      metric: 'Composite',
+      Baseline: baselineResult?.riskScore ?? 0,
+      Simulated: simResult?.riskScore ?? 0
+    },
+    {
+      metric: 'Hazard',
+      Baseline: baselineResult?.hazardScore ?? 0,
+      Simulated: simResult?.hazardScore ?? 0
+    },
+    {
+      metric: 'Exposure',
+      Baseline: baselineResult?.exposureScore ?? 0,
+      Simulated: simResult?.exposureScore ?? 0
+    }
+  ];
+
+  // Trend projection across hypothetical forecast persistence (explicitly labelled illustrative)
+  const trendData = [
+    { step: 'Baseline', score: baselineResult?.riskScore ?? 45 },
+    { step: 'Current Sim', score: simResult?.riskScore ?? 55 },
+    { step: '+6h (If Rain Persists)', score: Math.min(100, (simResult?.riskScore ?? 55) + Math.round(params.forecastRainfall / 25)) },
+    { step: '+12h (Projected)', score: Math.min(100, (simResult?.riskScore ?? 55) + Math.round(params.forecastRainfall / 18)) },
+    { step: '+24h (Drainage)', score: Math.max(10, (simResult?.riskScore ?? 55) - 6) }
+  ];
+
+  // SVG slope profile cross-section driven by slope & moisture
+  const slopeRad = (Math.min(60, Math.max(5, params.slope)) * Math.PI) / 180;
+  const xEnd = 220;
+  const yDrop = Math.min(115, Math.tan(slopeRad) * 95);
+
   return (
-    <div className="space-y-6 pb-16">
+    <div className="space-y-6 pb-14">
+      {/* Permanent Mandatory Simulation Banner */}
+      <div
+        role="status"
+        className="p-3.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#92400E] text-xs font-bold flex flex-wrap items-center justify-between gap-2"
+      >
+        <div className="flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0" />
+          <span>Research Simulation — Not an Official Warning</span>
+        </div>
+        <span className="font-mono-num text-[11px] font-medium">
+          Engine: {simResult?.modelVersion || 'terravion-heuristic-v2.0'}
+        </span>
+      </div>
+
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#DCE5EF] pb-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="p-2 rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-600/20 border border-cyan-500/30 text-cyan-400">
-              <Cpu className="w-5 h-5" />
-            </span>
-            <h2 className="text-xl sm:text-2xl font-black text-white tracking-wide font-['Outfit']">
-              AI Risk Prediction Engine
-            </h2>
-            <span className="text-[10px] font-black px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-              MDoNER WEIGHTED MODEL v4.2
-            </span>
-          </div>
-          <p className="text-xs text-slate-400 mt-1">
-            Dynamic real-time multivariate inference engine: Rainfall (30%), Soil Moisture (20%), Slope (20%), History (15%), Terrain (10%), Forecast (5%)
+          <h2 className="text-xl sm:text-2xl font-bold text-[#14243A] flex items-center gap-2">
+            <Cpu className="w-5 h-5 text-[#2563EB]" />
+            <span>AI What-If Simulation Lab</span>
+          </h2>
+          <p className="text-xs text-[#64748B] mt-1">
+            Modify 10 hydrological, geotechnical, and sensor parameters to test heuristic risk sensitivity against baseline conditions.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
-            onClick={handleSaveToPipeline}
-            className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs shadow-lg shadow-cyan-500/20 transition-all flex items-center gap-2"
+            type="button"
+            onClick={() => setParams(BASELINE_PARAMS)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#DCE5EF] hover:bg-[#EEF4FA] text-xs font-semibold text-[#14243A]"
           >
-            <CheckCircle2 className="w-4 h-4" />
-            <span>Publish Prediction to GIS</span>
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Reset Baseline</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportSimulation}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#DCE5EF] hover:bg-[#EEF4FA] text-xs font-semibold text-[#14243A]"
+          >
+            <Download className="w-3.5 h-3.5 text-[#089DAD]" />
+            <span>Export JSON</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleSaveSimulation}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>Log Run</span>
           </button>
         </div>
       </div>
 
-      {/* Overview Stat Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="glass-panel p-4 rounded-xl border border-slate-800">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Automated Scans Today</p>
-          <p className="text-2xl font-black text-white mt-1">1,248</p>
-          <span className="text-[10px] text-cyan-400 font-medium">Synced across 8 States</span>
+      {saveNotice && (
+        <div className="p-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] text-xs font-semibold">
+          {saveNotice}
         </div>
-        <div className="glass-panel p-4 rounded-xl border border-slate-800">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Critical Risk Predictions</p>
-          <p className="text-2xl font-black text-red-400 mt-1">08</p>
-          <span className="text-[10px] text-red-400 font-medium">Evacuation alerts flagged</span>
-        </div>
-        <div className="glass-panel p-4 rounded-xl border border-slate-800">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Model Precision (AUC)</p>
-          <p className="text-2xl font-black text-emerald-400 mt-1">0.962</p>
-          <span className="text-[10px] text-emerald-400 font-medium">Cross-validated on 1,480+ events</span>
-        </div>
-        <div className="glass-panel p-4 rounded-xl border border-slate-800">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">AI Confidence Score</p>
-          <p className="text-2xl font-black text-cyan-400 mt-1">{computedMetrics.aiConfidence}%</p>
-          <span className="text-[10px] text-cyan-400 font-medium">Hybrid Physics + ML Ensemble</span>
-        </div>
+      )}
+
+      {/* Predefined Scenarios */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold text-[#64748B] mr-1">Scenarios:</span>
+        {Object.entries(SCENARIOS).map(([key, sc]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setParams(prev => ({ ...prev, ...sc.patch }))}
+            className="px-3 py-1.5 rounded-xl bg-white hover:bg-[#EFF6FF] border border-[#DCE5EF] hover:border-[#2563EB] text-xs font-semibold text-[#14243A] transition-colors"
+          >
+            {sc.label}
+          </button>
+        ))}
       </div>
 
-      {/* Main Grid: Inputs Simulator & Dynamic Prediction Output */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Input Parameters (Reactive Sliders) */}
-        <div className="lg:col-span-6 glass-panel rounded-2xl p-5 border border-cyan-500/30 space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-            <div className="flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-cyan-400" />
-              <h3 className="text-sm font-bold text-white">AI Input Parameters</h3>
-            </div>
-            <span className="text-[10px] font-mono text-cyan-400 animate-pulse">● Auto-Recalculating</span>
+        {/* Left: 10 Parameter Controls */}
+        <div className="lg:col-span-5 tv-card rounded-2xl p-5 space-y-4">
+          <div className="flex items-center justify-between border-b border-[#EEF4FA] pb-2.5">
+            <h3 className="text-sm font-bold text-[#14243A] flex items-center gap-2">
+              <Sliders className="w-4 h-4 text-[#2563EB]" />
+              Simulation Parameters
+            </h3>
+            <span className="text-[11px] font-mono-num text-[#089DAD]">
+              {isComputing ? 'Computing...' : 'Synced'}
+            </span>
           </div>
 
-          <div className="space-y-4 text-xs">
-            {/* Sector Selector */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-300 mb-1">State</label>
-                <select
-                  value={state}
-                  onChange={e => setState(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white text-xs focus:outline-none focus:border-cyan-500"
-                >
-                  <option>Arunachal Pradesh</option>
-                  <option>Assam</option>
-                  <option>Manipur</option>
-                  <option>Meghalaya</option>
-                  <option>Mizoram</option>
-                  <option>Nagaland</option>
-                  <option>Sikkim</option>
-                  <option>Tripura</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-300 mb-1">District</label>
-                <input
-                  type="text"
-                  value={district}
-                  onChange={e => setDistrict(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white text-xs focus:outline-none focus:border-cyan-500"
-                />
-              </div>
-            </div>
-
+          <div className="grid grid-cols-2 gap-2.5 text-xs">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-300 mb-1">Location / Critical Sector Name</label>
+              <label className="block font-semibold text-[#64748B] mb-1">State</label>
               <input
                 type="text"
-                value={locationName}
-                onChange={e => setLocationName(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-white text-xs focus:outline-none focus:border-cyan-500"
+                value={params.state}
+                onChange={e => setParams({ ...params, state: e.target.value })}
+                className="w-full px-2.5 py-1.5 rounded-lg bg-[#F5F8FC] border border-[#DCE5EF] text-[#14243A]"
               />
             </div>
+            <div>
+              <label className="block font-semibold text-[#64748B] mb-1">District</label>
+              <input
+                type="text"
+                value={params.district}
+                onChange={e => setParams({ ...params, district: e.target.value })}
+                className="w-full px-2.5 py-1.5 rounded-lg bg-[#F5F8FC] border border-[#DCE5EF] text-[#14243A]"
+              />
+            </div>
+          </div>
 
-            {/* Slider 1: Cumulative Rainfall (24h) */}
-            <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5">
-              <div className="flex justify-between text-[11px]">
-                <span className="text-slate-300 font-semibold flex items-center gap-1.5">
-                  <Droplets className="w-3.5 h-3.5 text-cyan-400" /> Cumulative Rainfall (24 hrs)
+          {(
+            [
+              ['rainfallIntensity', 'Rainfall Intensity', 0, 100, 'mm/hr'],
+              ['cumulativeRainfall', '24h Cumulative Rainfall', 0, 350, 'mm'],
+              ['forecastRainfall', '24h Forecast Rainfall', 0, 200, 'mm'],
+              ['soilMoisture', 'Soil Moisture Saturation', 0, 100, '%'],
+              ['slope', 'Terrain Slope Angle', 0, 65, '°'],
+              ['elevation', 'Elevation', 100, 4500, 'm'],
+              ['historicalIncidents', 'Historical Incidents', 0, 40, 'events'],
+              ['geologicalRisk', 'Geological Vulnerability', 0, 100, 'idx'],
+              ['sensorAnomalies', 'Sensor Anomalies', 0, 10, 'nodes'],
+              ['satelliteChange', 'Satellite Deformation Index', 0, 100, 'idx']
+            ] as const
+          ).map(([key, label, min, max, unit]) => (
+            <div key={key} className="space-y-1 text-xs">
+              <div className="flex justify-between">
+                <span className="font-medium text-[#14243A]">{label}</span>
+                <span className="font-mono-num font-bold text-[#2563EB]">
+                  {params[key]} {unit}
                 </span>
-                <span className="font-mono font-bold text-cyan-400">{cumulativeRainfall} mm</span>
               </div>
               <input
                 type="range"
-                min={0}
-                max={250}
-                value={cumulativeRainfall}
-                onChange={e => setCumulativeRainfall(Number(e.target.value))}
-                className="w-full accent-cyan-500 bg-slate-800 h-1.5 rounded-lg cursor-pointer"
-              />
-              <span className="text-[10px] text-slate-500">Weight: 30% contribution (combined with intensity)</span>
-            </div>
-
-            {/* Slider 2: Rainfall Intensity */}
-            <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5">
-              <div className="flex justify-between text-[11px]">
-                <span className="text-slate-300 font-semibold flex items-center gap-1.5">
-                  <CloudLightning className="w-3.5 h-3.5 text-cyan-400" /> Rainfall Intensity
-                </span>
-                <span className="font-mono font-bold text-cyan-400">{rainfallIntensity} mm/hr</span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={80}
-                value={rainfallIntensity}
-                onChange={e => setRainfallIntensity(Number(e.target.value))}
-                className="w-full accent-cyan-500 bg-slate-800 h-1.5 rounded-lg cursor-pointer"
+                min={min}
+                max={max}
+                value={params[key]}
+                onChange={e => setParams(prev => ({ ...prev, [key]: Number(e.target.value) }))}
+                aria-label={label}
+                className="w-full accent-[#2563EB]"
               />
             </div>
+          ))}
+        </div>
 
-            {/* Slider 3: Soil Moisture Saturation */}
-            <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5">
-              <div className="flex justify-between text-[11px]">
-                <span className="text-slate-300 font-semibold flex items-center gap-1.5">
-                  <Droplets className="w-3.5 h-3.5 text-blue-400" /> Soil Moisture Saturation
-                </span>
-                <span className="font-mono font-bold text-blue-400">{soilMoisture}%</span>
-              </div>
-              <input
-                type="range"
-                min={10}
-                max={100}
-                value={soilMoisture}
-                onChange={e => setSoilMoisture(Number(e.target.value))}
-                className="w-full accent-blue-500 bg-slate-800 h-1.5 rounded-lg cursor-pointer"
-              />
-              <span className="text-[10px] text-slate-500">Weight: 20% contribution</span>
-            </div>
-
-            {/* Slider 4: Slope Angle */}
-            <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5">
-              <div className="flex justify-between text-[11px]">
-                <span className="text-slate-300 font-semibold flex items-center gap-1.5">
-                  <Mountain className="w-3.5 h-3.5 text-orange-400" /> Slope Angle (degrees)
-                </span>
-                <span className="font-mono font-bold text-orange-400">{slopeAngle}°</span>
-              </div>
-              <input
-                type="range"
-                min={5}
-                max={60}
-                value={slopeAngle}
-                onChange={e => setSlopeAngle(Number(e.target.value))}
-                className="w-full accent-orange-500 bg-slate-800 h-1.5 rounded-lg cursor-pointer"
-              />
-              <span className="text-[10px] text-slate-500">Weight: 20% contribution</span>
-            </div>
-
-            {/* Row: Historical Count & Elevation & Temp */}
-            <div className="grid grid-cols-3 gap-2.5">
+        {/* Right: Simulated vs Baseline Outputs */}
+        <div className="lg:col-span-7 space-y-5">
+          {/* Score Comparison Summary */}
+          <div className="tv-card rounded-2xl p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EEF4FA] pb-3">
               <div>
-                <label className="block text-[10px] font-semibold text-slate-300 mb-1">Historical Landslides</label>
-                <input
-                  type="number"
-                  value={historicalIncidents}
-                  onChange={e => setHistoricalIncidents(Number(e.target.value))}
-                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2 py-1.5 text-white font-mono text-xs"
-                />
-                <span className="text-[9px] text-slate-500">Weight: 15%</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#089DAD]">
+                  Simulated Result vs Baseline
+                </span>
+                <h3 className="text-base font-bold text-[#14243A]">{params.locationName}</h3>
               </div>
+              {simResult && <RiskBadge level={simResult.riskLevel} size="lg" />}
+            </div>
 
-              <div>
-                <label className="block text-[10px] font-semibold text-slate-300 mb-1">Elevation (meters)</label>
-                <input
-                  type="number"
-                  value={elevation}
-                  onChange={e => setElevation(Number(e.target.value))}
-                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2 py-1.5 text-white font-mono text-xs"
-                />
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-[#F5F8FC] border border-[#DCE5EF]">
+                <span className="text-[10px] text-[#64748B] uppercase font-bold">Simulated Score</span>
+                <p className="text-2xl font-bold font-mono-num text-[#14243A] mt-1">
+                  {simResult?.riskScore ?? '—'}
+                  <span className="text-xs text-[#64748B]">/100</span>
+                </p>
               </div>
-
-              <div>
-                <label className="block text-[10px] font-semibold text-slate-300 mb-1">Temperature (°C)</label>
-                <input
-                  type="number"
-                  value={temperature}
-                  onChange={e => setTemperature(Number(e.target.value))}
-                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2 py-1.5 text-white font-mono text-xs"
-                />
+              <div className="p-3 rounded-xl bg-[#F5F8FC] border border-[#DCE5EF]">
+                <span className="text-[10px] text-[#64748B] uppercase font-bold">Delta vs Baseline</span>
+                <p className={`text-2xl font-bold font-mono-num mt-1 ${deltaScore > 0 ? 'text-[#DC2626]' : deltaScore < 0 ? 'text-[#16A34A]' : 'text-[#64748B]'}`}>
+                  {deltaScore > 0 ? `+${deltaScore}` : deltaScore}
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-[#F5F8FC] border border-[#DCE5EF]">
+                <span className="text-[10px] text-[#64748B] uppercase font-bold">Hazard Index</span>
+                <p className="text-2xl font-bold font-mono-num text-[#2563EB] mt-1">
+                  {simResult?.hazardScore ?? '—'}
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-[#F5F8FC] border border-[#DCE5EF]">
+                <span className="text-[10px] text-[#64748B] uppercase font-bold">Exposure Index</span>
+                <p className="text-2xl font-bold font-mono-num text-[#089DAD] mt-1">
+                  {simResult?.exposureScore ?? '—'}
+                </p>
               </div>
             </div>
 
-            {/* Slider 5 & 6: Terrain Vulnerability & Weather Forecast Risk */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1">
-                <div className="flex justify-between text-[10px]">
-                  <span className="text-slate-300 font-semibold">Terrain Vulnerability (10%)</span>
-                  <span className="font-bold text-amber-400">{terrainVulnerability}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={10}
-                  max={100}
-                  value={terrainVulnerability}
-                  onChange={e => setTerrainVulnerability(Number(e.target.value))}
-                  className="w-full accent-amber-500 bg-slate-800 h-1.5 rounded-lg"
-                />
+            {/* Interactive Slope Cross-Section Preview */}
+            <div className="p-4 rounded-xl bg-[#F5F8FC] border border-[#DCE5EF] grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+              <div className="sm:col-span-5 space-y-1 text-xs">
+                <span className="font-bold text-[#14243A] flex items-center gap-1.5">
+                  <Mountain className="w-4 h-4 text-[#EA580C]" />
+                  Dynamic Slope Profile
+                </span>
+                <p className="text-[11px] text-[#64748B]">
+                  Slope: <strong>{params.slope}°</strong> · Saturation: <strong>{params.soilMoisture}%</strong> · Elevation:{' '}
+                  <strong>{params.elevation}m</strong>
+                </p>
               </div>
-
-              <div className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1">
-                <div className="flex justify-between text-[10px]">
-                  <span className="text-slate-300 font-semibold">Weather Forecast Risk (5%)</span>
-                  <span className="font-bold text-red-400">{weatherForecastRisk}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={10}
-                  max={100}
-                  value={weatherForecastRisk}
-                  onChange={e => setWeatherForecastRisk(Number(e.target.value))}
-                  className="w-full accent-red-500 bg-slate-800 h-1.5 rounded-lg"
-                />
+              <div className="sm:col-span-7">
+                <svg viewBox="0 0 260 130" className="w-full h-28 bg-white rounded-lg border border-[#DCE5EF]">
+                  <polygon
+                    points={`20,${120 - yDrop} ${xEnd},120 20,120`}
+                    fill={params.soilMoisture > 78 ? '#FEE2E2' : '#DBEAFE'}
+                    stroke="#2563EB"
+                    strokeWidth="2"
+                  />
+                  <line x1="20" y1={120 - yDrop} x2={xEnd} y2="120" stroke="#14243A" strokeWidth="2.5" />
+                  <text x="145" y="25" fontSize="10" fill="#475569" fontFamily="JetBrains Mono">
+                    {params.slope}° scarp · {params.soilMoisture}% H2O
+                  </text>
+                </svg>
               </div>
             </div>
           </div>
-        </div>
 
-        {/* Right: AI PREDICTION OUTPUT & EXPLAINABILITY */}
-        <div className="lg:col-span-6 space-y-5">
-          {/* Main Computed Prediction Card */}
-          <div className="glass-panel rounded-2xl p-5 border border-slate-800 space-y-4 shadow-xl">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-              <div>
-                <span className="text-[10px] font-mono uppercase text-cyan-400 font-bold tracking-wider">
-                  AI PREDICTION OUTPUT
-                </span>
-                <h3 className="text-base font-black text-white">{locationName}</h3>
-                <p className="text-xs text-slate-400">{district}, {state}</p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <RiskBadge level={computedMetrics.category} size="lg" />
-              </div>
-            </div>
-
-            {/* Score & Prob Gauge Strip */}
-            <div className="grid grid-cols-3 gap-3 p-4 rounded-xl bg-slate-950/80 border border-slate-800 text-center">
-              <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Risk Score</span>
-                <p className="text-3xl font-black text-white mt-1 font-mono">
-                  {computedMetrics.riskScore}<span className="text-xs text-slate-500">/100</span>
-                </p>
-                <span className="text-[10px] text-slate-400">Weighted Model</span>
-              </div>
-
-              <div className="border-l border-r border-slate-800">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Prediction Probability</span>
-                <p className="text-3xl font-black text-amber-400 mt-1 font-mono">
-                  {computedMetrics.probability}%
-                </p>
-                <span className="text-[10px] text-amber-400/80 font-medium">Slope Failure Likelihood</span>
-              </div>
-
-              <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Estimated Time Window</span>
-                <p className="text-xs font-bold text-red-400 mt-2">
-                  {computedMetrics.timeWindow}
-                </p>
-                <span className="text-[10px] text-cyan-400 font-mono">Confidence: {computedMetrics.aiConfidence}%</span>
-              </div>
-            </div>
-
-            {/* Factor Decomposition Percentage Bars */}
-            <div className="space-y-2">
-              <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center justify-between">
-                <span>Contributing Factors & Normalized Weights</span>
-                <span className="text-[10px] text-cyan-400 font-mono">Total: 100% Weight</span>
+          {/* Baseline vs Simulated Bar Chart & Trend Chart */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="tv-card rounded-2xl p-4 space-y-2">
+              <h4 className="text-xs font-bold text-[#14243A] uppercase tracking-wider">
+                Baseline vs Simulated Indices
               </h4>
-
-              <div className="h-44 w-full">
+              <div className="h-48 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={factorBarData} layout="vertical" margin={{ top: 5, right: 20, left: 45, bottom: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" horizontal={false} />
-                    <XAxis type="number" domain={[0, 100]} stroke="#64748b" fontSize={10} />
-                    <YAxis type="category" dataKey="factor" stroke="#cbd5e1" fontSize={10} width={135} />
-                    <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px', fontSize: '11px' }} />
-                    <Bar dataKey="value" radius={[0, 4, 4, 0]}>
-                      {factorBarData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Bar>
+                  <BarChart data={comparisonChart}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                    <XAxis dataKey="metric" stroke="#64748B" fontSize={10} />
+                    <YAxis domain={[0, 100]} stroke="#64748B" fontSize={10} />
+                    <Tooltip />
+                    <Legend wrapperStyle={{ fontSize: '10px' }} />
+                    <Bar dataKey="Baseline" fill="#94A3B8" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Simulated" fill="#2563EB" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
-            {/* AI EXPLAINABILITY PANEL */}
-            <div className="p-4 rounded-xl bg-slate-900/90 border border-slate-700/80 space-y-2 relative overflow-hidden">
-              <div className="flex items-center justify-between text-xs font-bold text-cyan-300">
-                <span className="flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-cyan-400" />
-                  Why Is This Area at Risk? (Explainable AI)
-                </span>
-                {isGeneratingAI && <span className="text-[10px] text-cyan-400 animate-pulse">Analyzing...</span>}
-              </div>
-
-              <p className="text-xs text-slate-200 leading-relaxed font-sans">
-                "{aiExplanation}"
-              </p>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-800 text-[11px] font-mono">
-                <div>Rainfall: <strong className="text-cyan-400">{computedMetrics.rainScore}%</strong></div>
-                <div>Soil Saturation: <strong className="text-blue-400">{computedMetrics.moistureScore}%</strong></div>
-                <div>Slope Angle: <strong className="text-orange-400">{computedMetrics.slopeScore}%</strong></div>
-                <div>Historical: <strong className="text-purple-400">{computedMetrics.histScore}%</strong></div>
-              </div>
-            </div>
-          </div>
-
-          {/* Machine Learning Architecture Display */}
-          <div className="glass-panel rounded-2xl p-5 border border-slate-800 space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-              <h4 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                <Workflow className="w-4 h-4 text-cyan-400" />
-                Machine Learning Architecture Pipeline
+            <div className="tv-card rounded-2xl p-4 space-y-2">
+              <h4 className="text-xs font-bold text-[#14243A] uppercase tracking-wider">
+                Simulated Horizon Trend (Illustrative)
               </h4>
-              <span className="text-[10px] font-mono text-cyan-400">RANDOM FOREST / XGBOOST ENSEMBLE</span>
-            </div>
-
-            {/* Flowchart Representation */}
-            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-center text-[10px] font-bold">
-              <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 flex flex-col justify-center">
-                <span>Historical Data</span>
-                <span className="text-[9px] text-slate-500 font-normal">GSI Records</span>
+              <div className="h-48 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={trendData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                    <XAxis dataKey="step" stroke="#64748B" fontSize={9} />
+                    <YAxis domain={[0, 100]} stroke="#64748B" fontSize={10} />
+                    <Tooltip />
+                    <Line type="monotone" dataKey="score" stroke="#089DAD" strokeWidth={2.5} name="Heuristic Score" />
+                  </LineChart>
+                </ResponsiveContainer>
               </div>
-              <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-cyan-300 flex flex-col justify-center">
-                <span>Feature Eng.</span>
-                <span className="text-[9px] text-slate-500 font-normal">Hydro & DEM</span>
-              </div>
-              <div className="p-2.5 rounded-xl bg-blue-950/80 border border-blue-500/50 text-blue-200 flex flex-col justify-center">
-                <span>RF / XGBoost</span>
-                <span className="text-[9px] text-slate-400 font-normal">Supervised Model</span>
-              </div>
-              <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-amber-300 flex flex-col justify-center">
-                <span>Classification</span>
-                <span className="text-[9px] text-slate-500 font-normal">4 Risk Tiers</span>
-              </div>
-              <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-red-300 flex flex-col justify-center">
-                <span>Probability</span>
-                <span className="text-[9px] text-slate-500 font-normal">0–99% Scale</span>
-              </div>
-              <div className="p-2.5 rounded-xl bg-red-950/80 border border-red-500/50 text-white flex flex-col justify-center">
-                <span>Early Warning</span>
-                <span className="text-[9px] text-red-300 font-normal">Broadcast Siren</span>
-              </div>
-            </div>
-
-            <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 text-[11px] text-slate-400 leading-normal">
-              <strong>Technical Implementation Note:</strong> Prototype currently uses simulated AI inference calibrated against GSI landslide susceptibility indices, fully ready for real ML model weights / ONNX inference server integration via REST/gRPC.
             </div>
           </div>
+
+          {/* Factor Attribution & Explanation */}
+          {simResult && (
+            <div className="tv-card rounded-2xl p-5 space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#14243A] flex items-center gap-1.5">
+                <Info className="w-4 h-4 text-[#2563EB]" />
+                Explanation of Resulting Changes
+              </h4>
+              <ul className="space-y-1 text-xs text-[#475569]">
+                {simResult.contributingFactors.map((f, i) => (
+                  <li key={i} className="flex items-start gap-2">
+                    <Droplets className="w-3.5 h-3.5 text-[#089DAD] mt-0.5 shrink-0" />
+                    <span>{f}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-[#14243A] bg-[#EEF4FA] border border-[#DCE5EF] rounded-xl p-3">
+                <strong>Guidance:</strong> {simResult.recommendedAction}
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </div>
